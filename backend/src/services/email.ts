@@ -10,10 +10,10 @@ export interface EmailMessage {
 }
 
 export interface EmailSender {
-  send(message: EmailMessage): Promise<void>;
+  send(message: EmailMessage, idempotencyKey?: string): Promise<void>;
 }
 
-/** Gửi qua SMTP (dev: Mailpit; production: SES/Resend/Mailgun… qua SMTP). */
+/** Gửi qua SMTP, ví dụ Mailpit khi phát triển. */
 export class SmtpEmailSender implements EmailSender {
   private readonly transport: Transporter;
 
@@ -26,6 +26,31 @@ export class SmtpEmailSender implements EmailSender {
 
   async send(message: EmailMessage): Promise<void> {
     await this.transport.sendMail({ from: this.from, ...message });
+  }
+}
+
+export class ResendEmailSender implements EmailSender {
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+  ) {}
+
+  async send(message: EmailMessage, idempotencyKey?: string): Promise<void> {
+    const headers = new Headers({
+      Authorization: `Bearer ${this.apiKey}`,
+      'Content-Type': 'application/json',
+    });
+    if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
+
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ from: this.from, ...message }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    // Nội dung phản hồi lỗi có thể chứa địa chỉ email. Chỉ lưu mã HTTP trong lỗi job.
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`Resend email request failed (HTTP ${response.status})`);
   }
 }
 

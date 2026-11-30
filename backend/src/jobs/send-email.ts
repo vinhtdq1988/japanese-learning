@@ -56,17 +56,20 @@ export function createSendEmailJob(deps: {
 }): JobDefinition<SendEmailJob> {
   return {
     name: QUEUES.sendEmail,
-    handler: async (job) => {
+    handler: async (job, jobId) => {
       if (job.kind === 'org_invitation') {
-        await deps.emailSender.send({ to: job.to, subject: job.subject, text: job.text });
+        await deps.emailSender.send({ to: job.to, subject: job.subject, text: job.text }, jobId);
         return;
       }
       const copy = COPY[job.language];
-      await deps.emailSender.send({
-        to: job.to,
-        subject: copy.subject,
-        text: copy.body(passwordResetLink(deps.config, job.token)),
-      });
+      await deps.emailSender.send(
+        {
+          to: job.to,
+          subject: copy.subject,
+          text: copy.body(passwordResetLink(deps.config, job.token)),
+        },
+        jobId,
+      );
     },
   };
 }
