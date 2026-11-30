@@ -83,6 +83,7 @@ jobs:
         if: steps.production-head.outputs.deploy == 'true'
         env:
           RESEND_API: ${{ secrets.RESEND_API }}
+          PRODUCTION_ENV_FILE: ${{ secrets.PRODUCTION_ENV_FILE }}
           IP_ADDRESS: ${{ vars.IP_ADDRESS || secrets.IP_ADDRESS }}
           SSH_USERNAME: ${{ vars.SSH_USERNAME || secrets.SSH_USERNAME }}
           SSHPASS: ${{ secrets.SSH_PASSWORD }}

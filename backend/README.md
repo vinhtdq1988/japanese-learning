@@ -99,6 +99,7 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 | Tên | Loại | Giá trị |
 | --- | --- | --- |
 | `RESEND_API` | Secret | API key Resend. Workflow truyền vào container dưới tên `RESEND_API_KEY`. |
+| `PRODUCTION_ENV_FILE` | Secret | Toàn bộ nội dung dotenv bên dưới, dùng khi cấp cấu hình qua GitHub Actions. |
 | `SSH_PASSWORD` | Secret | Mật khẩu tài khoản deploy, cũng dùng cho `sudo` nếu được hỏi. |
 | `IP_ADDRESS` | Variable hoặc Secret | Địa chỉ IP hoặc hostname của máy chủ. |
 | `SSH_USERNAME` | Variable hoặc Secret | Tài khoản chạy được Docker. Cần `root` hoặc `sudo` nếu máy chủ Ubuntu chưa có Docker. |
@@ -107,7 +108,7 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 
 Workflow kiểm tra Docker Engine, Compose từ v2.24.4 và Buildx trước khi build. Trên Ubuntu có systemd, workflow cài Docker Engine và plugin từ kho APT của Docker khi chưa có Engine. Nếu máy chủ đang dùng gói `docker.io` của Ubuntu, workflow dùng các plugin từ kho Ubuntu. Bước cài dừng nếu APT yêu cầu gỡ gói đang có. Máy chủ Linux khác cần có sẵn Docker. [Hướng dẫn cài Docker Engine trên Ubuntu](https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository)
 
-Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`. Đặt chứng chỉ vào `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục đó. Tạo `.env` với quyền đọc chỉ cho tài khoản deploy (`chmod 600 .env`), giữ các giá trị thực trên máy chủ.
+Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`. Đặt chứng chỉ vào `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục đó. Lưu cấu hình dưới đây trong secret `PRODUCTION_ENV_FILE`. Workflow chuyển nội dung qua SSH và dọn file tạm sau mỗi lần deploy. Nếu secret trống, workflow đọc `~/japanese-learning/.env` trên máy chủ. Với cách này, đặt quyền file là `chmod 600` cho tài khoản deploy.
 
 ```dotenv
 JWT_SECRET=replace_with_random_value_at_least_32_characters
