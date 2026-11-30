@@ -15,13 +15,21 @@ flock -w 30 9
 
 IFS= read -r resend_api_key
 IFS= read -r sudo_password
+IFS= read -r http_origin_encoded
 IFS= read -r production_env_encoded
 IFS= read -r fullchain_encoded
 IFS= read -r private_key_encoded
 : "${resend_api_key:?Empty Resend API key}"
 
+http_origin=$(printf '%s' "$http_origin_encoded" | base64 --decode)
 certs_dir="$deploy_root/certs"
-if [[ -z "$fullchain_encoded" && -z "$private_key_encoded" ]]; then
+if [[ -n "$http_origin" ]]; then
+  if [[ ! "$http_origin" =~ ^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(:80)?$ ]]; then
+    echo 'Set PRODUCTION_HTTP_ORIGIN to an HTTP origin on port 80, for example http://192.0.2.1.' >&2
+    exit 1
+  fi
+  export APP_BASE_URL="$http_origin"
+elif [[ -z "$fullchain_encoded" && -z "$private_key_encoded" ]]; then
   for file in "$certs_dir/fullchain.pem" "$certs_dir/privkey.pem"; do
     if [[ ! -f "$file" || ! -r "$file" || ! -s "$file" ]]; then
       printf 'Missing, empty, or unreadable TLS file %s. Install both PEM files for the SSH user or set PRODUCTION_TLS_FULLCHAIN and PRODUCTION_TLS_PRIVATE_KEY in Prod_env.\n' "$file" >&2
@@ -48,7 +56,7 @@ if [[ -n "$production_env_encoded" ]]; then
   unset production_env_encoded
 fi
 
-if [[ -n "$fullchain_encoded" ]]; then
+if [[ -z "$http_origin" && -n "$fullchain_encoded" ]]; then
   cert_stage="$release_dir/.tls-stage"
   mkdir -- "$cert_stage"
   printf '%s' "$fullchain_encoded" | base64 --decode > "$cert_stage/fullchain.pem"
@@ -84,7 +92,11 @@ unset resend_api_key
 export DEPLOY_CERTS_DIR="$certs_dir"
 export DEPLOY_REVISION="$revision"
 compose=(compose --project-name japanese-learning --env-file "$env_file"
-  -f docker-compose.yml -f docker-compose.production.yml --profile app)
+  -f docker-compose.yml -f docker-compose.production.yml)
+if [[ -n "$http_origin" ]]; then
+  compose+=(-f docker-compose.production.http.yml)
+fi
+compose+=(--profile app)
 
 deploy_docker "${compose[@]}" build api web
 if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db api web; then

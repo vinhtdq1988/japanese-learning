@@ -14,7 +14,7 @@
     `flutter run` (local) và `flutter build web` (release): dev server chèn script nội tuyến (hot reload,
     debug) không thể băm hay gắn nonce, và trình duyệt áp dụng GIAO của mọi chính sách nên một meta chặt
     sẽ làm trang trắng ở local.
-    CSP của triển khai thật là header trong client/nginx.conf (nguồn DUY NHẤT, kèm `frame-ancestors 'none'`).
+    CSP của triển khai thật là header trong client/nginx-app.conf (nguồn DUY NHẤT, kèm `frame-ancestors 'none'`).
     Bản release phải build với `--no-web-resources-cdn` để CanvasKit và phông phục vụ từ chính origin.
     KHÔNG thêm lại thẻ meta CSP ở đây: backend/tests/unit/web-csp.test.ts sẽ báo lỗi.
   -->

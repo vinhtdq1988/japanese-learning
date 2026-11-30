@@ -75,7 +75,7 @@ docker compose exec api node dist/src/seed/create-admin.js --email admin@example
 ```
 
 Container `web` gửi CSP chặt (`default-src 'self'`) bằng header HTTP của nginx (nguồn duy nhất; `index.html` không có
-meta CSP), HSTS và các header phòng thủ; `api` cũng gửi CSP/`nosniff`/`no-store` cho mọi phản hồi và bật HSTS khi
+meta CSP), HSTS ở chế độ HTTPS và các header phòng thủ; `api` cũng gửi CSP/`nosniff`/`no-store` cho mọi phản hồi và bật HSTS khi
 `NODE_ENV=production` (mặc định trong image).
 
 ### Gửi email qua Resend
@@ -100,6 +100,7 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 | --- | --- | --- |
 | `RESEND_API` | Secret | API key Resend. Workflow truyền vào container dưới tên `RESEND_API_KEY`. |
 | `PRODUCTION_ENV_FILE` | Secret | Toàn bộ nội dung dotenv bên dưới, dùng khi cấp cấu hình qua GitHub Actions. |
+| `PRODUCTION_HTTP_ORIGIN` | Variable | Origin HTTP ở cổng 80 để thử nghiệm, ví dụ `http://192.0.2.1`. Để trống để dùng HTTPS. |
 | `PRODUCTION_TLS_FULLCHAIN` | Secret | Nội dung PEM của `fullchain.pem`, gồm chứng chỉ máy chủ và chuỗi trung gian. |
 | `PRODUCTION_TLS_PRIVATE_KEY` | Secret | Nội dung PEM của `privkey.pem`, khóa riêng tương ứng và không có mật khẩu. |
 | `SSH_PASSWORD` | Secret | Mật khẩu tài khoản deploy, cũng dùng cho `sudo` nếu được hỏi. |
@@ -110,7 +111,10 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 
 Workflow kiểm tra Docker Engine, Compose từ v2.24.4 và Buildx trước khi build. Trên Ubuntu có systemd, workflow cài Docker Engine và plugin từ kho APT của Docker khi chưa có Engine. Nếu máy chủ đang dùng gói `docker.io` của Ubuntu, workflow dùng các plugin từ kho Ubuntu. Bước cài dừng nếu APT yêu cầu gỡ gói đang có. Máy chủ Linux khác cần có sẵn Docker. [Hướng dẫn cài Docker Engine trên Ubuntu](https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository)
 
-Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`. Để cấp TLS qua GitHub Actions, thêm cả hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.
+Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`.
+
+- Để thử nghiệm qua IP, đặt `PRODUCTION_HTTP_ORIGIN` thành `http://<địa-chỉ-ip>`. Nginx phục vụ app và API ở cổng 80, không cần PEM. Origin này ghi đè `APP_BASE_URL` cho các liên kết trong email. HTTP truyền mật khẩu và token không mã hóa, nên chỉ dùng dữ liệu thử nghiệm.
+- Khi `PRODUCTION_HTTP_ORIGIN` trống, HTTPS cần hai file PEM. Có thể cấp qua hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.
 
 Lưu cấu hình dưới đây trong secret `PRODUCTION_ENV_FILE`. Workflow chuyển nội dung qua SSH và dọn file tạm sau mỗi lần deploy. Nếu secret trống, workflow đọc `~/japanese-learning/.env` trên máy chủ. Với cách này, đặt quyền file là `chmod 600` cho tài khoản deploy.
 
@@ -154,10 +158,10 @@ Service Workers > Unregister, rồi tải lại.
 
 **Quy tắc khi thay đổi**
 
-- KHÔNG ĐƯỢC nới `client/nginx.conf` (thêm `https://www.gstatic.com`, `'unsafe-inline'`, ...) để chữa lỗi hiển thị ở
+- KHÔNG ĐƯỢC nới `client/nginx-app.conf` (thêm `https://www.gstatic.com`, `'unsafe-inline'`, ...) để chữa lỗi hiển thị ở
   local: token đăng nhập lưu ở trình duyệt nên CSP chặt là phòng tuyến chính chống XSS (FR-034).
 - KHÔNG ĐƯỢC thêm lại thẻ meta CSP vào `client/web/index.html`; test `web-csp.test.ts` sẽ báo lỗi.
-- Muốn đổi chính sách của bản thật, PHẢI sửa `client/nginx.conf` **và** `backend/tests/unit/web-csp.test.ts` trong cùng
+- Muốn đổi chính sách của bản thật, PHẢI sửa `client/nginx-app.conf` **và** `backend/tests/unit/web-csp.test.ts` trong cùng
   một thay đổi, kèm lý do ghi vào mục này.
 - Nginx là cấu hình chuẩn duy nhất mang CSP: nếu phục vụ `build/web` bằng một host tĩnh khác (không nginx) thì bản
   phục vụ đó KHÔNG có CSP trừ khi host đó tự cấu hình header tương đương.
@@ -169,7 +173,8 @@ Service Workers > Unregister, rồi tải lại.
 Phần mã đã làm (mật khẩu argon2id, lọc theo `user_id` từ token, kiểm tra vai trò ở server, header bảo mật, xóa vĩnh
 viễn sau 30 ngày) **không thay thế** các yêu cầu hạ tầng sau; người vận hành PHẢI đảm bảo:
 
-1. **TLS bắt buộc** ở mọi đường vào: chỉ công bố cổng 443 (cổng 80 chỉ để chuyển hướng sang HTTPS). Không công bố
+1. **TLS bắt buộc khi dùng dữ liệu thật**: công bố cổng 443 và dùng cổng 80 để chuyển hướng sang HTTPS. Chế độ HTTP
+   theo IP chỉ dành cho thử nghiệm. Không công bố
    cổng `api` (3000) và `db` (5432) ra Internet — `docker-compose.yml` mặc định không công bố cổng `api`; nếu dùng
    file compose cho production, hãy bỏ ánh xạ cổng `5432` của `db` hoặc giới hạn bằng tường lửa.
 2. **Mã hóa dữ liệu lúc lưu trữ**: volume dữ liệu PostgreSQL (`db_data`) PHẢI nằm trên đĩa/volume được mã hóa

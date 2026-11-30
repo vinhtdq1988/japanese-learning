@@ -29,11 +29,16 @@ known_hosts=$(mktemp)
 trap 'rm -f -- "$known_hosts"' EXIT
 printf '%s\n' "$SSH_KNOWN_HOSTS" > "$known_hosts"
 
-# Send the credentials and optional dotenv and TLS files before the tracked source archive.
+http_origin=${PRODUCTION_HTTP_ORIGIN:-}
+if [[ -n "$http_origin" ]]; then
+  unset PRODUCTION_TLS_FULLCHAIN PRODUCTION_TLS_PRIVATE_KEY
+fi
+
+# Send the deployment settings before the tracked source archive.
 remote_script=$(base64 -w 0 scripts/deploy-production.sh)
 {
   printf '%s\n' "$RESEND_API" "$SSHPASS"
-  for contents in "${PRODUCTION_ENV_FILE:-}" "${PRODUCTION_TLS_FULLCHAIN:-}" "${PRODUCTION_TLS_PRIVATE_KEY:-}"; do
+  for contents in "$http_origin" "${PRODUCTION_ENV_FILE:-}" "${PRODUCTION_TLS_FULLCHAIN:-}" "${PRODUCTION_TLS_PRIVATE_KEY:-}"; do
     printf '%s' "$contents" | base64 -w 0
     printf '\n'
   done
