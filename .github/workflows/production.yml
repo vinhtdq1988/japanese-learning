@@ -43,38 +43,42 @@ jobs:
           JWT_SECRET: ci-placeholder-for-compose-parsing-only
         run: docker compose --profile app build api web
 
-      - name: Verify HTTP deployment without certificates
+      - name: Verify HTTP deployment and seeded content
         env:
           JWT_SECRET: ci-placeholder-for-compose-parsing-only
           POSTGRES_PASSWORD: ci-placeholder
           DATABASE_URL: postgres://japanese:ci-placeholder@db:5432/japanese_learning
-          APP_BASE_URL: http://192.0.2.1
+          PRODUCTION_HTTP_ORIGIN: http://127.0.0.1
           RESEND_API_KEY: ci-placeholder
           RESEND_FROM: ci@example.com
-          DEPLOY_REVISION: ci-http
         run: |
-          compose=(docker compose --profile app -f docker-compose.yml -f docker-compose.production.yml -f docker-compose.production.http.yml)
-          "${compose[@]}" config --format json | jq -e '
-            .services.web | (.ports | length == 1 and .[0].target == 80) and (.volumes // [] | length == 0)
-          '
-          "${compose[@]}" build web
-          container=$(docker run --detach --add-host api:127.0.0.1 --publish 127.0.0.1::80 japanese-learning-web:ci-http)
-          cleanup() {
-            local result=$?
-            if (( result != 0 )); then
-              docker inspect --format '{{json .State}}' "$container" >&2 || true
-              docker logs "$container" >&2 || true
-            fi
-            docker rm -f "$container" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-          address=$(docker port "$container" 80/tcp)
-          # The published port can accept connections before nginx starts listening.
-          status=$(curl --silent --show-error --retry 5 --retry-all-errors --max-time 5 --output /dev/null --write-out '%{http_code}' "http://$address/")
+          APP_BASE_URL="$PRODUCTION_HTTP_ORIGIN" DEPLOY_REVISION="$GITHUB_SHA" docker compose --profile app \
+            -f docker-compose.yml -f docker-compose.production.yml -f docker-compose.production.http.yml \
+            config --format json | jq -e '
+              .services.web | (.ports | length == 1 and .[0].target == 80) and (.volumes // [] | length == 0)
+            '
+
+          production_env=$(bash scripts/create-production-env.sh)
+          {
+            printf '%s\n\n' "$RESEND_API_KEY"
+            for contents in "$PRODUCTION_HTTP_ORIGIN" "$production_env"; do
+              printf '%s' "$contents" | base64 -w 0
+              printf '\n'
+            done
+            printf '\n\n'
+            git archive --format=tar.gz "$GITHUB_SHA"
+          } | bash scripts/deploy-production.sh "$GITHUB_SHA"
+
+          status=$(curl --silent --show-error --retry 5 --retry-all-errors --max-time 5 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HTTP_ORIGIN/")
           if [[ "$status" != 200 ]]; then
-            echo "Expected HTTP 200 from http://$address/, got $status." >&2
+            echo "Expected HTTP 200 from $PRODUCTION_HTTP_ORIGIN/, got $status." >&2
             exit 1
           fi
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 \
+            "$PRODUCTION_HTTP_ORIGIN/api/v1/trial/content" | jq -e '
+              (.units | map(.kind) | sort) == ["grammar", "vocabulary"] and
+              (.units | all((.items | length > 0) and (.exercises | length > 0)))
+            '
 
   deploy:
     name: Deploy to production

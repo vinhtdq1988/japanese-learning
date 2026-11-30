@@ -15,7 +15,8 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U japanese -d japanese_learning"]
+      # Kiểm tra TCP để chờ PostgreSQL chính sau khi khởi tạo volume mới.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "japanese", "-d", "japanese_learning"]
       interval: 5s
       timeout: 3s
       retries: 10
