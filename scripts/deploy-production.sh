@@ -22,9 +22,11 @@ IFS= read -r private_key_encoded
 : "${resend_api_key:?Empty Resend API key}"
 
 http_origin=$(printf '%s' "$http_origin_encoded" | base64 --decode)
+http_origin_pattern='^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(:80)?$'
 certs_dir="$deploy_root/certs"
+missing_tls_file=
 if [[ -n "$http_origin" ]]; then
-  if [[ ! "$http_origin" =~ ^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(:80)?$ ]]; then
+  if [[ ! "$http_origin" =~ $http_origin_pattern ]]; then
     echo 'Set PRODUCTION_HTTP_ORIGIN to an HTTP origin on port 80, for example http://192.0.2.1.' >&2
     exit 1
   fi
@@ -32,8 +34,8 @@ if [[ -n "$http_origin" ]]; then
 elif [[ -z "$fullchain_encoded" && -z "$private_key_encoded" ]]; then
   for file in "$certs_dir/fullchain.pem" "$certs_dir/privkey.pem"; do
     if [[ ! -f "$file" || ! -r "$file" || ! -s "$file" ]]; then
-      printf 'Missing, empty, or unreadable TLS file %s. Install both PEM files for the SSH user or set PRODUCTION_TLS_FULLCHAIN and PRODUCTION_TLS_PRIVATE_KEY in Prod_env.\n' "$file" >&2
-      exit 1
+      missing_tls_file=$file
+      break
     fi
   done
 elif [[ -z "$fullchain_encoded" || -z "$private_key_encoded" ]]; then
@@ -92,11 +94,20 @@ unset resend_api_key
 export DEPLOY_CERTS_DIR="$certs_dir"
 export DEPLOY_REVISION="$revision"
 compose=(compose --project-name japanese-learning --env-file "$env_file"
-  -f docker-compose.yml -f docker-compose.production.yml)
+  -f docker-compose.yml -f docker-compose.production.yml --profile app)
+if [[ -n "$missing_tls_file" ]]; then
+  # Let Compose resolve dotenv quoting and interpolation. Capture only the API's HTTP origin.
+  app_origin=$(deploy_docker "${compose[@]}" config --format json api |
+    sed -nE 's/^(.*[,{])?[[:space:]]*"APP_BASE_URL"[[:space:]]*:[[:space:]]*"(http:\/\/[^"]*)".*$/\2/p')
+  if [[ ! "$app_origin" =~ $http_origin_pattern ]]; then
+    printf 'HTTPS requires a readable, non-empty TLS file at %s. Install both PEM files for the SSH user or set PRODUCTION_TLS_FULLCHAIN and PRODUCTION_TLS_PRIVATE_KEY in Prod_env. For HTTP testing, set PRODUCTION_HTTP_ORIGIN to http://<host> on port 80.\n' "$missing_tls_file" >&2
+    exit 1
+  fi
+  http_origin=$app_origin
+fi
 if [[ -n "$http_origin" ]]; then
   compose+=(-f docker-compose.production.http.yml)
 fi
-compose+=(--profile app)
 
 deploy_docker "${compose[@]}" build api web
 if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db api web; then
