@@ -127,7 +127,7 @@ void main() {
   });
 
   test(
-    'trả lời dồn dập: stopAll trước mỗi play, sự kiện mới có id tăng dần',
+    'trả lời dồn dập: giao cue mới cho trình phát, id sự kiện tăng dần',
     () async {
       final env = TestEnv();
       final controller = _container(
@@ -141,7 +141,7 @@ void main() {
       controller.onAnswer(correct: true);
       await pumpEventQueue();
 
-      expect(env.soundPlayer.stopAllCount, 3);
+      expect(env.soundPlayer.stopAllCount, 0);
       expect(env.soundPlayer.played, <SoundCue>[
         SoundCue.correct,
         SoundCue.incorrect,
@@ -197,5 +197,21 @@ void main() {
     controller.prime();
     await pumpEventQueue();
     expect(env.soundPlayer.primeCount, 1);
+  });
+
+  test('tắt âm thanh dừng cue hiện tại và bỏ cue tiếp theo', () async {
+    final env = TestEnv();
+    final controller = _container(env).read(effectsControllerProvider.notifier);
+    controller.prime();
+    controller.onAnswer(correct: true);
+
+    await controller.setSound(false);
+    controller.prime();
+    controller.onAnswer(correct: false);
+    await pumpEventQueue();
+
+    expect(env.soundPlayer.stopAllCount, 1);
+    expect(env.soundPlayer.primeCount, 1);
+    expect(env.soundPlayer.played, <SoundCue>[SoundCue.correct]);
   });
 }

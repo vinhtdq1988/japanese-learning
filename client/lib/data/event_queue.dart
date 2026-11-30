@@ -4,7 +4,7 @@ import 'dart:math';
 import '../platform/platform.dart';
 
 /// Loại sự kiện học tập do client tạo và gửi lên server (idempotent theo `clientEventId`, FR-041).
-enum QueuedEventType { answer, interval }
+enum QueuedEventType { answer }
 
 /// Một sự kiện chưa được server xác nhận. `clientEventId` được sinh MỘT lần khi tạo sự kiện và giữ
 /// nguyên qua mọi lần thử lại, nên server nhận trùng thì chỉ ghi một bản (R10, R12).
@@ -20,7 +20,7 @@ class QueuedEvent {
   final String sessionId;
   final String clientEventId;
 
-  /// Dữ liệu cần để gửi lại (câu trả lời hoặc khoảng thời gian), chỉ gồm kiểu JSON.
+  /// Dữ liệu cần để gửi lại câu trả lời, chỉ gồm kiểu JSON.
   final Map<String, Object?> payload;
 
   Map<String, Object?> toJson() => <String, Object?>{

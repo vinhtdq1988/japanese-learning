@@ -62,9 +62,6 @@ class EffectsController extends Notifier<EffectsSettings> {
       StreamController<List<CelebrationEntry>>.broadcast(sync: true);
   int _lastId = 0;
 
-  /// Các cue được xếp nối đuôi để `stopAll` → `play` của cue sau luôn chạy SAU cue trước (FR-005).
-  Future<void> _soundTail = Future<void>.value();
-
   @override
   EffectsSettings build() {
     ref.onDispose(_events.close);
@@ -73,6 +70,7 @@ class EffectsController extends Notifier<EffectsSettings> {
       _,
       userId,
     ) {
+      _stopSound();
       state = const EffectsSettings();
       if (userId != null) unawaited(_loadProfile(userId));
     });
@@ -94,14 +92,20 @@ class EffectsController extends Notifier<EffectsSettings> {
   Stream<List<CelebrationEntry>> get celebrationBatches => _celebrations.stream;
 
   Future<void> _loadProfile(String userId) async {
+    final before = state;
     try {
-      final me = await ref.read(accountRepositoryProvider).me();
-      if (ref.read(sessionProvider).activeUserId != userId) return;
+      final me = await ref.read(meProvider.future);
+      if (ref.read(sessionProvider).activeUserId != userId ||
+          !identical(before, state)) {
+        return;
+      }
       final profile = me.profile;
       if (profile == null) return;
-      state = EffectsSettings(
-        soundEnabled: profile.soundEnabled ?? true,
-        visualEnabled: profile.visualEffectsEnabled ?? true,
+      _applySettings(
+        EffectsSettings(
+          soundEnabled: profile.soundEnabled ?? true,
+          visualEnabled: profile.visualEffectsEnabled ?? true,
+        ),
       );
     } on Object {
       // Không tải được hồ sơ: giữ mặc định (cả hai bật); hiệu ứng không bao giờ làm hỏng luồng học.
@@ -133,12 +137,17 @@ class EffectsController extends Notifier<EffectsSettings> {
     EffectsSettings Function(EffectsSettings current, bool previous) revert,
   ) async {
     final previous = read();
-    state = next;
-    if (!ref.read(sessionProvider).isSignedIn) return;
+    final session = ref.read(sessionProvider).session;
+    _applySettings(next);
+    final applied = read();
+    if (session == null) return;
     try {
       await save(ref.read(accountRepositoryProvider));
     } on Object {
-      state = revert(state, previous);
+      if (ref.read(sessionProvider).session?.userId == session.userId &&
+          read() == applied) {
+        _applySettings(revert(state, previous));
+      }
       rethrow;
     }
   }
@@ -187,12 +196,17 @@ class EffectsController extends Notifier<EffectsSettings> {
   }
 
   void _play(SoundCue cue) {
-    _soundTail = _soundTail.then(
-      (_) => _guarded((player) async {
-        await player.stopAll();
-        await player.play(cue);
-      }),
-    );
+    unawaited(_guarded((player) => player.play(cue)));
+  }
+
+  void _applySettings(EffectsSettings next) {
+    final turningOff = state.soundEnabled && !next.soundEnabled;
+    state = next;
+    if (turningOff) _stopSound();
+  }
+
+  void _stopSound() {
+    unawaited(_guarded((player) => player.stopAll()));
   }
 
   /// Chạy [action] với trình phát; mọi lỗi (chưa cấu hình, bị chặn, tệp hỏng…) bị nuốt êm (FR-024).

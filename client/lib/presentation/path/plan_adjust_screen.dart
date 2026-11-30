@@ -44,6 +44,7 @@ const List<String> _practiceSkills = <String>['reading', 'writing'];
 
 /// Làm mới mọi màn hình phụ thuộc lộ trình/kế hoạch sau khi người học ghi đè.
 void invalidatePlanViews(WidgetRef ref) {
+  ref.read(learningRepositoryProvider).discardPendingPath();
   ref.invalidate(pathProvider);
   ref.invalidate(pathListProvider);
   ref.invalidate(todayProvider);
@@ -60,9 +61,9 @@ class PlanAdjustScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final profile = ref.watch(profileProvider);
+    final me = ref.watch(meProvider);
     // Học viên thuộc lớp: mọi điều khiển lộ trình do lớp quyết định → hiện dạng khóa kèm lý do (FR-018).
-    final classSummary = ref.watch(meProvider).valueOrNull?.classSummary;
+    final classSummary = me.valueOrNull?.classSummary;
     if (classSummary != null) {
       return PageFrame(
         title: l10n.planAdjustTitle,
@@ -71,13 +72,11 @@ class PlanAdjustScreen extends ConsumerWidget {
     }
     return PageFrame(
       title: l10n.planAdjustTitle,
-      child: profile.when(
+      child: me.when(
         loading: () => const LoadingView(),
-        error: (Object error, StackTrace _) => ErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(profileProvider),
-        ),
-        data: (Profile data) => _AdjustForm(profile: data),
+        error: (Object error, StackTrace _) =>
+            ErrorView(error: error, onRetry: () => ref.invalidate(meProvider)),
+        data: (Me data) => _AdjustForm(profile: data.profile!),
       ),
     );
   }
@@ -217,6 +216,7 @@ class _AdjustFormState extends ConsumerState<_AdjustForm> {
       final updated = await action();
       if (!mounted) return;
       invalidatePlanViews(ref);
+      if (updated != null) ref.invalidate(meProvider);
       setState(() {
         if (updated != null) _adopt(updated);
         _busy = false;

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:japanese_api/japanese_api.dart';
 
+import '../../data/account_repository.dart';
 import '../../data/api/api_error.dart';
 import '../../data/api_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -83,6 +84,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
           .read(orgRepositoryProvider)
           .respondInvitation(widget.token, accept: accept);
       if (!mounted) return;
+      if (accept) ref.invalidate(meProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(accept ? l10n.inviteAccepted : l10n.inviteDeclined),
@@ -145,6 +147,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
           .read(classroomRepositoryProvider)
           .joinViaInvitation(widget.token);
       if (!mounted) return;
+      ref.invalidate(meProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

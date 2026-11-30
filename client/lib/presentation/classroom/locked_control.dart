@@ -109,7 +109,8 @@ class ClassSourceBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final me = ref.watch(meProvider).asData?.value;
+    final profile = ref.watch(meProvider);
+    final me = profile.isLoading ? null : profile.asData?.value;
     final summary = me?.classSummary;
     if (me?.learningSource != MeLearningSourceEnum.class_ || summary == null) {
       return const SizedBox.shrink();
@@ -118,7 +119,11 @@ class ClassSourceBanner extends ConsumerWidget {
     // Ghi nhớ lớp đang thuộc để nhận ra việc bị gỡ khỏi lớp sau này (không đổi trạng thái trong lúc build).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted && ref.read(sessionProvider).activeUserId == userId) {
-        ref.read(lastClassNameProvider.notifier).set(summary.className);
+        final current = ref.read(meProvider);
+        if (!current.isLoading &&
+            current.asData?.value.classSummary == summary) {
+          ref.read(lastClassNameProvider.notifier).set(summary.className);
+        }
       }
     });
     final l10n = AppLocalizations.of(context);
@@ -156,7 +161,8 @@ class ClassEndedBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lastClass = ref.watch(lastClassNameProvider);
-    final me = ref.watch(meProvider).asData?.value;
+    final profile = ref.watch(meProvider);
+    final me = profile.isLoading ? null : profile.asData?.value;
     if (lastClass == null ||
         me == null ||
         me.learningSource == MeLearningSourceEnum.class_) {

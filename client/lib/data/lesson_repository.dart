@@ -6,7 +6,7 @@ import 'api/api_error.dart';
 import 'api_providers.dart';
 import 'event_queue.dart';
 
-/// Truy cập phiên học (US2): bắt đầu/tiếp tục, ghi câu trả lời và khoảng thời gian học, hoàn thành.
+/// Truy cập phiên học (US2): bắt đầu/tiếp tục, ghi câu trả lời và hoàn thành.
 ///
 /// Mọi sự kiện do client tạo mang `clientEventId` sinh một lần. Khi mất kết nối, sự kiện được lưu vào
 /// [EventQueue] (qua `LocalStore`) và gửi lại với CÙNG `clientEventId` (R12); server loại trùng nên
@@ -59,39 +59,22 @@ class LessonRepository {
     return _sendAnswer(event);
   }
 
-  /// Ghi khoảng thời gian học `[startedAt, startedAt + duration)`. Mất kết nối thì lưu hàng đợi và
-  /// KHÔNG ném lỗi (thời gian học không chặn người học); gửi lại ở [flushPending].
-  Future<void> recordInterval({
-    required String sessionId,
-    required DateTime startedAt,
-    required int durationSeconds,
-  }) async {
-    final event = QueuedEvent(
-      type: QueuedEventType.interval,
-      sessionId: sessionId,
-      clientEventId: EventQueue.newEventId(),
-      payload: <String, Object?>{
-        'startedAt': startedAt.toUtc().toIso8601String(),
-        'durationSeconds': durationSeconds,
-      },
-    );
-    try {
-      await _sendInterval(event);
-    } on ApiError {
-      // Thời gian học không chặn người học: sự kiện đã được xử lý (xếp hàng chờ gửi lại hoặc bỏ hẳn).
-    }
-  }
-
   /// Gửi lại các sự kiện còn tồn của [sessionId]. Dừng và ném [ApiError] (`isNetwork`) nếu vẫn chưa có
   /// mạng; sự kiện bị server từ chối vĩnh viễn (4xx) thì bỏ khỏi hàng đợi để không kẹt mãi.
-  Future<void> flushPending(String sessionId) async {
+  Future<void> flushPending(
+    String sessionId, {
+    void Function(LessonSessionAnsweredInner)? onAnswer,
+  }) async {
     for (final event in await _queue.pending(sessionId: sessionId)) {
       try {
-        switch (event.type) {
-          case QueuedEventType.answer:
-            await _sendAnswer(event);
-          case QueuedEventType.interval:
-            await _sendInterval(event);
+        final result = await _sendAnswer(event);
+        if (onAnswer != null && event.payload['isRetry'] != true) {
+          onAnswer(
+            LessonSessionAnsweredInner(
+              exerciseId: event.payload['exerciseId']! as String,
+              isCorrect: result.isCorrect,
+            ),
+          );
         }
       } on ApiError catch (e) {
         // Từ chối vĩnh viễn đã bị bỏ khỏi hàng đợi: bỏ qua. Lỗi tạm thời (mạng, 5xx) thì dừng và báo.
@@ -99,10 +82,6 @@ class LessonRepository {
       }
     }
   }
-
-  /// Số sự kiện chưa được server xác nhận của phiên.
-  Future<int> pendingCount(String sessionId) async =>
-      (await _queue.pending(sessionId: sessionId)).length;
 
   /// Hoàn thành phiên. PHẢI gửi hết hàng đợi trước: chưa lưu xong thì ném lỗi mạng và không báo hoàn thành.
   Future<SessionSummary> complete(String sessionId) async {
@@ -131,30 +110,6 @@ class LessonRepository {
       });
       await _queue.remove(event.clientEventId);
       return result;
-    } on ApiError catch (e) {
-      if (_isPermanent(e)) {
-        await _queue.remove(event.clientEventId);
-      } else {
-        await _queue.add(event);
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _sendInterval(QueuedEvent event) async {
-    final p = event.payload;
-    try {
-      await guardApi(() async {
-        await _daily.recordStudyInterval(
-          sessionId: event.sessionId,
-          recordStudyIntervalRequest: RecordStudyIntervalRequest(
-            clientEventId: event.clientEventId,
-            startedAt: DateTime.parse(p['startedAt']! as String),
-            durationSeconds: p['durationSeconds']! as int,
-          ),
-        );
-      });
-      await _queue.remove(event.clientEventId);
     } on ApiError catch (e) {
       if (_isPermanent(e)) {
         await _queue.remove(event.clientEventId);

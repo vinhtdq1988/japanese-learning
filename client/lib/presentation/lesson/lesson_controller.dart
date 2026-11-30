@@ -27,11 +27,8 @@ class PendingAnswer {
   final bool isRetry;
 }
 
-/// Đồng hồ tiêm vào để kiểm thử đo được thời gian học.
+/// Thời điểm trả lời được lưu để gửi lại sau khi có kết nối.
 final lessonClockProvider = Provider<DateTime Function()>((_) => DateTime.now);
-
-/// Mỗi khoảng thời gian học tối đa bấy nhiêu giây: người học bỏ máy giữa chừng không bị tính giờ vô hạn.
-const int kMaxIntervalSeconds = 300;
 
 class LessonState {
   const LessonState({
@@ -123,32 +120,27 @@ class LessonController
     extends AutoDisposeFamilyAsyncNotifier<LessonState, String> {
   late LessonRepository _repo;
   late DateTime Function() _now;
-  late DateTime _lapStart;
-  String? _sessionId;
 
   @override
   Future<LessonState> build(String arg) async {
     _repo = ref.watch(lessonRepositoryProvider);
     _now = ref.watch(lessonClockProvider);
-    _lapStart = _now();
-    // Rời màn hình giữa chừng vẫn ghi lại khoảng thời gian đã học (không chặn việc đóng màn hình).
-    ref.onDispose(() {
-      final id = _sessionId;
-      if (id != null) _recordInterval(id);
-    });
 
-    var session = await _repo.startSession(arg);
+    final session = await _repo.startSession(arg);
     final sessionId = session.id!;
-    _sessionId = sessionId;
-    if ((await _repo.pendingCount(sessionId)) > 0) {
-      try {
-        await _repo.flushPending(sessionId);
-        session = await _repo.startSession(arg);
-      } on ApiError {
-        // Vẫn chưa có mạng: giữ nguyên hàng đợi, câu trả lời không mất; sẽ gửi lại ở lần sau.
-      }
+    final answered = <String?, LessonSessionAnsweredInner>{
+      for (final answer in session.answered ?? <LessonSessionAnsweredInner>[])
+        answer.exerciseId: answer,
+    };
+    try {
+      await _repo.flushPending(
+        sessionId,
+        onAnswer: (answer) => answered[answer.exerciseId] = answer,
+      );
+    } on ApiError {
+      // Giữ phần chưa được xác nhận trong hàng đợi nếu kết nối lại bị gián đoạn.
     }
-    final initial = _initialState(session);
+    final initial = _initialState(session, answered.values);
     if (initial.phase != LessonPhase.summary) return initial;
     // Mọi câu đã có kết quả (hoặc phiên đã xong): lấy tóm tắt từ server (hoàn thành là idempotent).
     try {
@@ -159,14 +151,17 @@ class LessonController
     }
   }
 
-  LessonState _initialState(LessonSession session) {
+  LessonState _initialState(
+    LessonSession session,
+    Iterable<LessonSessionAnsweredInner> results,
+  ) {
     final exercises = session.exercises ?? const <Exercise>[];
     final answered = <String>{
-      for (final a in session.answered ?? const <LessonSessionAnsweredInner>[])
+      for (final a in results)
         if (a.exerciseId != null) a.exerciseId!,
     };
     final wrong = <String>{
-      for (final a in session.answered ?? const <LessonSessionAnsweredInner>[])
+      for (final a in results)
         if (a.exerciseId != null && a.isCorrect == false) a.exerciseId!,
     };
     final base = LessonState(
@@ -217,7 +212,6 @@ class LessonController
       finish();
       return;
     }
-    _lapStart = _now();
     state = AsyncData(s.copyWith(phase: LessonPhase.exercises, index: 0));
   }
 
@@ -279,7 +273,6 @@ class LessonController
         ),
       );
       _notifyAnswered(result, streakMilestone: milestone);
-      await _recordInterval(s.session.id!);
     } on ApiError catch (e) {
       state = AsyncData(
         e.isNetwork
@@ -349,7 +342,6 @@ class LessonController
       s.copyWith(completing: true, completeOffline: false, clearError: true),
     );
     try {
-      await _recordInterval(s.session.id!);
       final summary = await _repo.complete(s.session.id!);
       state = AsyncData(
         _s.copyWith(
@@ -367,22 +359,6 @@ class LessonController
             : _s.copyWith(completing: false, errorCode: e.code),
       );
     }
-  }
-
-  /// Ghi khoảng thời gian học từ lần ghi trước đến giờ (tối đa [kMaxIntervalSeconds]).
-  Future<void> _recordInterval(String sessionId) async {
-    final now = _now();
-    final seconds = now.difference(_lapStart).inSeconds;
-    final start = _lapStart;
-    _lapStart = now;
-    if (seconds < 1) return;
-    await _repo.recordInterval(
-      sessionId: sessionId,
-      startedAt: start,
-      durationSeconds: seconds > kMaxIntervalSeconds
-          ? kMaxIntervalSeconds
-          : seconds,
-    );
   }
 }
 

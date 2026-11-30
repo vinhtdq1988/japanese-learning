@@ -34,13 +34,11 @@ class _Harness {
 
   bool has(String key) => find.byKey(Key(key)).evaluate().isNotEmpty;
 
-  /// Rời màn hình bài học: khoảng thời gian học còn lại được ghi trước khi cây widget bị hủy.
+  /// Rời màn hình và để provider của phiên học tự hủy.
   Future<void> leave() async {
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/progress');
     await tester.pumpAndSettle();
-    // Provider tự hủy chạy sau khung hình cuối và gửi khoảng thời gian: cho các tác vụ đó chạy xong.
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.pump(const Duration(seconds: 1));
   }
 
   Future<void> answerFillBlank(String text) async {
@@ -307,8 +305,7 @@ void main() {
       expect(h.has('summary-heading'), isTrue);
       expect(find.text('Bạn trả lời đúng 2/3 câu'), findsOneWidget);
       expect(h.scenario.completedSessions, contains('session-item-1'));
-      // Khoảng thời gian học đã được ghi và gửi lên.
-      expect(h.scenario.intervals, isNotEmpty);
+      expect(h.scenario.intervals, isEmpty);
 
       // Mục kế hoạch hoàn thành; ngày chưa hoàn thành vì còn mục 2.
       await h.tap('back-to-today');
@@ -372,6 +369,27 @@ void main() {
       await h.leave();
     },
   );
+
+  testWidgets('mở lại phiên gửi câu đang chờ mà không tải phiên lần hai', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await h.tap('start-item-1');
+    await h.tap('start-exercises');
+    h.scenario.offline = true;
+    await h.tap('choice-1');
+    expect(h.has('offline-banner'), isTrue);
+
+    h.scenario.offline = false;
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/today');
+    await tester.pumpAndSettle();
+    await h.tap('start-item-1');
+
+    expect(find.text('Câu 2/3'), findsOneWidget);
+    expect(h.env.backend.sent('POST /sessions'), hasLength(2));
+    expect(h.scenario.intervals, isEmpty);
+    await h.leave();
+  });
 
   testWidgets(
     'không báo hoàn thành khi chưa lưu xong: mất kết nối lúc hoàn thành rồi thử lại',

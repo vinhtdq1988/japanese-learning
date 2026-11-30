@@ -19,7 +19,7 @@ final languageSyncProvider = Provider<void>((ref) {
       return;
     }
     try {
-      final me = await ref.read(accountRepositoryProvider).me();
+      final me = await ref.read(meProvider.future);
       final current = ref.read(sessionProvider).session;
       if (current?.userId != session.userId ||
           current?.status != session.status) {

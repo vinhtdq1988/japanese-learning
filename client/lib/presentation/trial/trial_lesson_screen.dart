@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:japanese_api/japanese_api.dart';
 
 import '../../data/locale_provider.dart';
+import '../../data/query_cache.dart';
 import '../../data/trial_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../router_paths.dart';
@@ -17,13 +18,16 @@ import '../shared/page_frame.dart';
 import '../shared/state_views.dart';
 import 'trial_state.dart';
 
-/// Nội dung bài mẫu theo ngôn ngữ giao diện (công khai, không cần đăng nhập). Tự hủy khi rời màn hình
-/// nên mỗi lần vào bài mẫu đọc lại nội dung mới nhất.
+/// Nội dung bài mẫu công khai. Dùng lại khi quay về bài mẫu trong cùng ngôn ngữ.
 final trialContentProvider = FutureProvider.autoDispose<List<TrialUnitData>>((
   ref,
 ) {
   final language = ref.watch(localeProvider).languageCode;
-  return ref.watch(trialRepositoryProvider).content(language);
+  return cacheSuccessfulRead(
+    ref,
+    ref.watch(trialRepositoryProvider).content(language),
+    const Duration(minutes: 5),
+  );
 });
 
 /// Bài mẫu dùng thử (T100, FR-037): từng đơn vị gồm phần giải thích rồi các bài tập chấm NGAY phía client

@@ -127,8 +127,3 @@ final planAdjustmentRepositoryProvider = Provider<PlanAdjustmentRepository>((
     dio: ref.watch(dioProvider),
   );
 });
-
-/// Hồ sơ học tập hiện tại; tự hủy khi rời màn hình.
-final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
-  return ref.watch(planAdjustmentRepositoryProvider).profile();
-});
