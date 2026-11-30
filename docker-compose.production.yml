@@ -1,0 +1,27 @@
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the server .env}
+
+  api:
+    image: japanese-learning-api:${DEPLOY_REVISION:?Set DEPLOY_REVISION}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the server .env}
+      APP_BASE_URL: ${APP_BASE_URL:?Set APP_BASE_URL in the server .env}
+      EMAIL_PROVIDER: resend
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set the RESEND_API GitHub secret}
+      RESEND_FROM: ${RESEND_FROM:?Set RESEND_FROM in the server .env}
+
+  web:
+    image: japanese-learning-web:${DEPLOY_REVISION:?Set DEPLOY_REVISION}
+    restart: unless-stopped
+    volumes:
+      - ${DEPLOY_CERTS_DIR:?Set DEPLOY_CERTS_DIR}:/etc/nginx/certs:ro
+    healthcheck:
+      test: [CMD, wget, --no-check-certificate, -q, -O, /dev/null, "https://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

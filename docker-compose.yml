@@ -37,7 +37,10 @@ services:
       DATABASE_URL: postgres://japanese:japanese@db:5432/japanese_learning
       # PHẢI đặt JWT_SECRET ngẫu nhiên (≥ 32 ký tự) qua kho bí mật/biến môi trường; không có giá trị mặc định.
       JWT_SECRET: ${JWT_SECRET:?Hãy đặt JWT_SECRET (chuỗi ngẫu nhiên dài ≥ 32 ký tự)}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
       SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-}
       APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
       PORT: "3000"
     depends_on:

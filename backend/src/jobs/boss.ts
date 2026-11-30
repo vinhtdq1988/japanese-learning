@@ -20,7 +20,7 @@ export interface JobQueue {
 export interface JobDefinition<T extends object = object> {
   name: QueueName;
   /** Xử lý một job; ném lỗi để pg-boss thử lại theo `retryLimit`. */
-  handler: (data: T) => Promise<void>;
+  handler: (data: T, jobId?: string) => Promise<void>;
   /** Số lần thử lại khi lỗi (mặc định 5) với độ trễ tăng dần. */
   retryLimit?: number;
   /** Biểu thức cron nếu là job định kỳ (chạy với dữ liệu rỗng). */
@@ -51,7 +51,7 @@ export class JobRunner implements JobQueue {
       retryBackoff: true,
     });
     await this.boss.work<object>(def.name, async (jobs: Job<object>[]) => {
-      for (const job of jobs) await def.handler(job.data);
+      for (const job of jobs) await def.handler(job.data, job.id);
     });
     if (def.cron) await this.boss.schedule(def.name, def.cron, {});
   }

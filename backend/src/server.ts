@@ -7,7 +7,7 @@ import { JobRunner } from './jobs/boss.js';
 import { createOrgLifecycleJob } from './jobs/org-lifecycle.js';
 import { createPurgeDeletedAccountsJob } from './jobs/purge-deleted-accounts.js';
 import { createSendEmailJob } from './jobs/send-email.js';
-import { SmtpEmailSender } from './services/email.js';
+import { ResendEmailSender, SmtpEmailSender } from './services/email.js';
 
 // Điểm vào của API: nạp cấu hình, kết nối CSDL, khởi động hàng đợi pg-boss và lắng nghe.
 
@@ -16,7 +16,10 @@ const config = loadConfig();
 
 const { db, close: closeDb } = createDb(config.DATABASE_URL);
 const jobs = new JobRunner(config.DATABASE_URL);
-const emailSender = new SmtpEmailSender(config.SMTP_URL);
+const emailSender =
+  config.EMAIL_PROVIDER === 'resend'
+    ? new ResendEmailSender(config.RESEND_API_KEY, config.RESEND_FROM)
+    : new SmtpEmailSender(config.SMTP_URL);
 await jobs.start([
   createSendEmailJob({ config, emailSender }),
   createPurgeDeletedAccountsJob({ db, clock: systemClock }),

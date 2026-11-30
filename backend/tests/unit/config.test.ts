@@ -61,8 +61,17 @@ describe('loadConfig', () => {
 
   it('liệt kê mọi biến thiếu/sai trong một thông báo', () => {
     expect(() => loadConfig({})).toThrowError(
-      /DATABASE_URL[\s\S]*JWT_SECRET[\s\S]*SMTP_URL[\s\S]*APP_BASE_URL/,
+      /DATABASE_URL[\s\S]*JWT_SECRET[\s\S]*APP_BASE_URL[\s\S]*SMTP_URL/,
     );
+  });
+
+  it('dùng SMTP mặc định và cho phép chọn Resend khi không có SMTP_URL', () => {
+    expect(loadConfig(validEnv).EMAIL_PROVIDER).toBe('smtp');
+    const env = { ...validEnv, SMTP_URL: undefined, EMAIL_PROVIDER: 'resend' };
+    expect(() => loadConfig(env)).toThrowError(/RESEND_API_KEY[\s\S]*RESEND_FROM/);
+    expect(
+      loadConfig({ ...env, RESEND_API_KEY: 're_test', RESEND_FROM: 'App <no-reply@example.com>' }),
+    ).toMatchObject({ EMAIL_PROVIDER: 'resend', RESEND_FROM: 'App <no-reply@example.com>' });
   });
 
   it('từ chối JWT_SECRET ngắn hơn 32 ký tự', () => {

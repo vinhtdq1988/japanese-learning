@@ -7,7 +7,6 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL là bắt buộc'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET phải dài ít nhất 32 ký tự'),
-  SMTP_URL: z.string().min(1, 'SMTP_URL là bắt buộc'),
   APP_BASE_URL: z.url(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   /** Origin client web được gọi API khác origin (chỉ dev), phân tách bằng dấu phẩy; rỗng = tắt CORS. */
@@ -76,7 +75,21 @@ const envSchema = z.object({
   ORG_TIMEZONE: z.string().min(1).default('Asia/Ho_Chi_Minh'),
 });
 
-export type Config = z.infer<typeof envSchema> & {
+const emailSchema = z.discriminatedUnion('EMAIL_PROVIDER', [
+  z.object({
+    EMAIL_PROVIDER: z.literal('smtp'),
+    SMTP_URL: z.string().trim().min(1, 'SMTP_URL là bắt buộc'),
+  }),
+  z.object({
+    EMAIL_PROVIDER: z.literal('resend'),
+    RESEND_API_KEY: z.string().trim().min(1, 'RESEND_API_KEY là bắt buộc'),
+    RESEND_FROM: z.string().trim().min(1, 'RESEND_FROM là bắt buộc'),
+  }),
+]);
+
+const configSchema = z.intersection(envSchema, emailSchema);
+
+export type Config = z.infer<typeof configSchema> & {
   /** Thời hạn access token (giây): 15 phút, R4. */
   ACCESS_TOKEN_TTL_SECONDS: number;
   /** Thời hạn refresh token (giây): 30 ngày, R4. */
@@ -99,7 +112,7 @@ export function loadDotEnv(file = '.env'): void {
  * Ném lỗi liệt kê đủ mọi biến sai để người vận hành sửa một lần.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env);
+  const parsed = configSchema.safeParse({ ...env, EMAIL_PROVIDER: env.EMAIL_PROVIDER ?? 'smtp' });
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((i) => `  - ${i.path.join('.') || '(env)'}: ${i.message}`)

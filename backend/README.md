@@ -29,7 +29,7 @@ Các script ở [`../scripts/`](../scripts) làm trọn các bước trên cho t
 - `local`: tự dựng CSDL (đã chạy sẵn → Docker → PostgreSQL nhúng), migrate, seed, `pnpm dev` và
   `flutter run --release --no-web-resources-cdn` (không có CSP, CanvasKit phục vụ cùng nguồn nên không cần Internet).
 - `prod`: KHÔNG dựng CSDL; từ chối chạy khi còn giá trị mẫu `CHANGE_ME` (`JWT_SECRET` được sinh ngẫu nhiên khi tạo
-  file lần đầu, cần tự điền `DATABASE_URL`, `SMTP_URL`, `APP_BASE_URL`). Backend được build (`tsc`), migrate rồi chạy
+  file lần đầu, cần tự điền `DATABASE_URL`, `RESEND_API_KEY`, `RESEND_FROM`, `APP_BASE_URL`). Backend được build (`tsc`), migrate rồi chạy
   `node dist/src/server.js` với `NODE_ENV=production` từ bố cục tạm `.dev-data/prod`; client được build
   `flutter build web --release --no-web-resources-cdn` ra `client/build/web` (triển khai thật vẫn qua nginx/Docker như mục "Triển khai").
   `-Seed` nạp nội dung lần đầu (không tạo admin dev; dùng `pnpm admin:create`).
@@ -61,7 +61,7 @@ mkdir -p certs && openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
 
 export JWT_SECRET="$(openssl rand -base64 48)"      # bắt buộc, ≥ 32 ký tự
 export APP_BASE_URL="https://học.example.com"       # dùng dựng liên kết đặt lại mật khẩu
-export SMTP_URL="smtp://user:pass@smtp.example.com:587"
+# Đặt EMAIL_PROVIDER=resend, RESEND_API_KEY và RESEND_FROM theo mục Gửi email qua Resend.
 docker compose --profile app up -d --build
 ```
 
@@ -77,6 +77,47 @@ docker compose exec api node dist/src/seed/create-admin.js --email admin@example
 Container `web` gửi CSP chặt (`default-src 'self'`) bằng header HTTP của nginx (nguồn duy nhất; `index.html` không có
 meta CSP), HSTS và các header phòng thủ; `api` cũng gửi CSP/`nosniff`/`no-store` cho mọi phản hồi và bật HSTS khi
 `NODE_ENV=production` (mặc định trong image).
+
+### Gửi email qua Resend
+
+Đặt các biến dưới đây trong `backend/.env.prod` khi chạy bằng script PowerShell, hoặc trong `.env` ở thư mục gốc khi chạy Docker Compose. Nếu đang nâng cấp `backend/.env.prod` từ cấu hình SMTP, thay dòng `SMTP_URL` bằng khối dưới đây.
+
+```dotenv
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=re_your_api_key
+RESEND_FROM="Japanese Learning <no-reply@example.com>"
+```
+
+Thay `RESEND_FROM` bằng địa chỉ thuộc tên miền đã xác minh. Sau khi khởi động lại backend, yêu cầu đặt lại mật khẩu hoặc gửi lời mời tổ chức/lớp để kiểm tra lần gửi trong Resend. [Hướng dẫn xác minh tên miền](https://resend.com/docs/dashboard/domains/introduction)
+
+### CI/CD qua SSH
+
+Workflow [Production CI/CD](../.github/workflows/production.yml) chạy TypeScript, unit test và build cả hai image khi mở PR vào `prod`. Sau khi merge, workflow chỉ deploy commit đầu nhánh `prod` khi nhánh được bảo vệ và CI đạt. Workflow build trên máy chủ, chạy migration khi API khởi động và đợi PostgreSQL, API, web báo khỏe.
+
+Trong GitHub **Settings → Environments → production**, giới hạn nhánh triển khai ở `prod` và cấu hình các giá trị sau.
+
+| Tên | Loại | Giá trị |
+| --- | --- | --- |
+| `RESEND_API` | Secret | API key Resend. Workflow truyền vào container dưới tên `RESEND_API_KEY`. |
+| `SSH_PASSWORD` | Secret | Mật khẩu tài khoản deploy. |
+| `IP_ADDRESS` | Variable hoặc Secret | Địa chỉ IP hoặc hostname của máy chủ. |
+| `SSH_USERNAME` | Variable hoặc Secret | Tài khoản SSH có quyền chạy Docker trên máy chủ. |
+| `SSH_PORT` | Variable hoặc Secret | Cổng SSH, mặc định `22`. |
+| `SSH_KNOWN_HOSTS` | Variable hoặc Secret | Dòng OpenSSH `known_hosts` chứa public host key lấy qua console máy chủ hoặc kênh đã xác thực. Dùng `host loại-khóa public-key` cho cổng 22, `[host]:cổng loại-khóa public-key` cho cổng khác. |
+
+Trên máy chủ Linux, cài Docker Engine và Docker Compose v2.24.4 trở lên. Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`. Đặt chứng chỉ vào `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục đó. Tạo `.env` với quyền đọc chỉ cho tài khoản deploy (`chmod 600 .env`), giữ các giá trị thực trên máy chủ.
+
+```dotenv
+JWT_SECRET=replace_with_random_value_at_least_32_characters
+POSTGRES_PASSWORD=replace_with_random_alphanumeric_password
+DATABASE_URL=postgres://japanese:same_postgres_password@db:5432/japanese_learning
+APP_BASE_URL=https://learning.example.com
+RESEND_FROM="Japanese Learning <no-reply@example.com>"
+```
+
+Đặt cùng mật khẩu PostgreSQL trong `POSTGRES_PASSWORD` và `DATABASE_URL`, mã hóa theo URL trong `DATABASE_URL` nếu mật khẩu có ký tự đặc biệt. Với stack Compose đã chạy, kiểm tra tên project `japanese-learning` để workflow dùng đúng volume CSDL và đặt thông tin kết nối của CSDL hiện tại. Thay `POSTGRES_PASSWORD` trong env chỉ áp dụng khi PostgreSQL khởi tạo volume mới. Production chỉ khởi chạy `db`, `api` và `web`, với PostgreSQL nằm trong mạng nội bộ Compose. [Cách Docker Compose ghi đè cấu hình](https://docs.docker.com/reference/compose-file/merge/#reset-value)
+
+Trong GitHub **Settings → Branches**, rule cho `prod` yêu cầu PR và status check `production-ci`, áp dụng cả với admin. Push trực tiếp, force push và xóa nhánh bị chặn. [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
 ### Chính sách bảo mật theo môi trường
 
