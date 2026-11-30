@@ -45,7 +45,7 @@ fi
 
 env_file="$deploy_root/.env"
 if [[ -z "$production_env_encoded" && ( ! -f "$env_file" || ! -r "$env_file" ) ]]; then
-  printf 'Set the PRODUCTION_ENV_FILE secret in Prod_env or provide a readable %s\n' "$env_file" >&2
+  printf 'Set the individual dotenv secrets (JWT_SECRET, POSTGRES_PASSWORD, DATABASE_URL, APP_BASE_URL, RESEND_FROM) or PRODUCTION_ENV_FILE in Prod_env, or provide a readable %s.\n' "$env_file" >&2
   exit 1
 fi
 
