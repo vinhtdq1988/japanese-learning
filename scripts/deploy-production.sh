@@ -51,7 +51,8 @@ fi
 
 release_dir=$(mktemp -d "$deploy_root/.release-$revision.XXXXXXXX")
 trap 'rm -rf -- "$release_dir"' EXIT
-tar -xzf - -C "$release_dir"
+# Docker copies source modes into its images, where the API runs as a non-root user.
+(umask 022; tar -xzf - -C "$release_dir")
 if [[ -n "$production_env_encoded" ]]; then
   env_file="$release_dir/.env.production"
   printf '%s' "$production_env_encoded" | base64 --decode > "$env_file"
@@ -110,7 +111,21 @@ if [[ -n "$http_origin" ]]; then
 fi
 
 deploy_docker "${compose[@]}" build api web
-if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db api web; then
+if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db; then
+  deploy_docker "${compose[@]}" ps db || true
+  exit 1
+fi
+
+echo 'Applying database migrations and loading release content.'
+if ! deploy_docker "${compose[@]}" run --rm --no-deps -T api sh -ec '
+  node dist/src/db/migrate.js
+  node dist/src/seed/index.js
+'; then
+  echo 'Database migration or content seed failed.' >&2
+  exit 1
+fi
+
+if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 api web; then
   deploy_docker "${compose[@]}" ps || true
   exit 1
 fi

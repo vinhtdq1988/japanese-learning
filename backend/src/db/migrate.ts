@@ -22,6 +22,8 @@ export async function runMigrations(
   dir: string = MIGRATIONS_DIR,
 ): Promise<MigrateResult> {
   const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
+  if (files.length === 0) throw new Error(`Không tìm thấy migration SQL trong ${dir}`);
+
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   const result: MigrateResult = { applied: [], skipped: [] };

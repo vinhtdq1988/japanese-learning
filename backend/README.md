@@ -92,7 +92,7 @@ Thay `RESEND_FROM` bằng địa chỉ thuộc tên miền đã xác minh. Sau k
 
 ### CI/CD qua SSH
 
-Workflow [Production CI/CD](../.github/workflows/production.yml) chạy TypeScript, unit test và build cả hai image khi mở PR vào `prod`. Sau khi merge, workflow chỉ deploy commit đầu nhánh `prod` khi nhánh được bảo vệ và CI đạt. Workflow build trên máy chủ, chạy migration khi API khởi động và đợi PostgreSQL, API, web báo khỏe.
+Workflow [Production CI/CD](../.github/workflows/production.yml) kiểm tra TypeScript, chạy unit test, build hai image và thử triển khai HTTP với PostgreSQL sạch khi mở PR vào `prod`. Sau khi merge, workflow chỉ deploy commit đầu nhánh `prod` khi nhánh được bảo vệ và CI đạt. Script build image trên máy chủ, đợi PostgreSQL sẵn sàng, chạy migration rồi nạp nội dung đã duyệt từ `content/` bằng image API của bản phát hành. Nếu hai bước này thành công, script mới khởi động API và web của bản phát hành và đợi chúng báo khỏe. Mỗi lần deploy có thể nạp thêm nội dung vào volume PostgreSQL hiện có và giữ nguyên tiến độ người học.
 
 Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh triển khai ở `prod` và cấu hình các giá trị sau.
 
