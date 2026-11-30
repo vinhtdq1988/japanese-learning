@@ -58,11 +58,23 @@ jobs:
             .services.web | (.ports | length == 1 and .[0].target == 80) and (.volumes // [] | length == 0)
           '
           "${compose[@]}" build web
-          container=$(docker run --detach --rm --add-host api:127.0.0.1 --publish 127.0.0.1::80 japanese-learning-web:ci-http)
-          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          container=$(docker run --detach --add-host api:127.0.0.1 --publish 127.0.0.1::80 japanese-learning-web:ci-http)
+          cleanup() {
+            local result=$?
+            if (( result != 0 )); then
+              docker inspect --format '{{json .State}}' "$container" >&2 || true
+              docker logs "$container" >&2 || true
+            fi
+            docker rm -f "$container" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
           address=$(docker port "$container" 80/tcp)
-          status=$(curl --silent --show-error --retry 5 --retry-connrefused --max-time 5 --output /dev/null --write-out '%{http_code}' "http://$address/")
-          [[ "$status" == 200 ]]
+          # The published port can accept connections before nginx starts listening.
+          status=$(curl --silent --show-error --retry 5 --retry-all-errors --max-time 5 --output /dev/null --write-out '%{http_code}' "http://$address/")
+          if [[ "$status" != 200 ]]; then
+            echo "Expected HTTP 200 from http://$address/, got $status." >&2
+            exit 1
+          fi
 
   deploy:
     name: Deploy to production
