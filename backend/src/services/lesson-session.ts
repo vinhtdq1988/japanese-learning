@@ -594,9 +594,8 @@ async function recordServerActivity(
     localDate: toLocalDate(start, timezone),
   });
   // Giữ lại phần lẻ dưới một giây cho lượt sau. Sau quãng nghỉ dài thì lấy mốc mới.
-  const next = seconds >= MAX_ACTIVE_GAP_SECONDS
-    ? now
-    : new Date(start.getTime() + durationSeconds * 1000);
+  const next =
+    seconds >= MAX_ACTIVE_GAP_SECONDS ? now : new Date(start.getTime() + durationSeconds * 1000);
   await advanceSessionActivity(db, session.id, next);
 }
 

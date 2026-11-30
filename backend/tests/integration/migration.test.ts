@@ -614,6 +614,7 @@ describe('nâng cấp migration Kanji (0002, 0003) trên dữ liệu 001', () =>
       '0004_org_classes.sql',
       '0005_reward_effects.sql',
       '0006_practice_skills.sql',
+      '0007_server_study_time.sql',
     ]);
 
     expect((await uq(`SELECT facet FROM review_schedules`)).rows).toEqual([{ facet: 'item' }]);
@@ -835,6 +836,7 @@ describe('nâng cấp migration tổ chức/lớp học (0004) trên dữ liệu
       '0004_org_classes.sql',
       '0005_reward_effects.sql',
       '0006_practice_skills.sql',
+      '0007_server_study_time.sql',
     ]);
 
     for (const [name, sql] of Object.entries(SNAPSHOT_QUERIES)) {
@@ -1254,7 +1256,11 @@ describe('nâng cấp migration hiệu ứng thưởng (0005) trên dữ liệu 
     }
 
     const result = await runMigrations(urlForDatabase(requireDatabaseUrl(), dbName));
-    expect(result.applied).toEqual(['0005_reward_effects.sql', '0006_practice_skills.sql']);
+    expect(result.applied).toEqual([
+      '0005_reward_effects.sql',
+      '0006_practice_skills.sql',
+      '0007_server_study_time.sql',
+    ]);
 
     // Số dòng và nội dung các bảng cũ không đổi.
     for (const [name, sql] of Object.entries(SNAPSHOT_QUERIES)) {
@@ -1423,7 +1429,7 @@ describe('nâng cấp migration kỹ năng luyện đọc/viết (0006) trên d�
     expect(Object.values(countsBefore).some((n) => n > 0)).toBe(true);
 
     const result = await runMigrations(urlForDatabase(requireDatabaseUrl(), dbName));
-    expect(result.applied).toEqual(['0006_practice_skills.sql']);
+    expect(result.applied).toEqual(['0006_practice_skills.sql', '0007_server_study_time.sql']);
 
     expect(await enumValues()).toEqual(['vocabulary', 'grammar', 'kanji', 'reading', 'writing']);
     expect(await rowCounts(), 'số dòng các bảng không đổi').toEqual(countsBefore);

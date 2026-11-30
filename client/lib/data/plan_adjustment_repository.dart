@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:japanese_api/japanese_api.dart';
 
-import 'account_repository.dart';
 import 'api_providers.dart';
 import 'session_controller.dart';
 
@@ -127,9 +126,4 @@ final planAdjustmentRepositoryProvider = Provider<PlanAdjustmentRepository>((
     api: ref.watch(japaneseApiProvider),
     dio: ref.watch(dioProvider),
   );
-});
-
-/// Hồ sơ học tập hiện tại; tự hủy khi rời màn hình.
-final profileProvider = FutureProvider.autoDispose<Profile>((ref) async {
-  return (await ref.watch(meProvider.future)).profile!;
 });

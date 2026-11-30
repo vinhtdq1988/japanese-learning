@@ -9,6 +9,7 @@ class LearningRepository {
   LearningRepository(this._api);
 
   final JapaneseApi _api;
+  Future<PathDetail>? _firstPathInFlight;
 
   /// Kế hoạch của ngày địa phương hiện tại (server sinh một lần rồi lưu).
   Future<DailyPlan> today() {
@@ -23,7 +24,7 @@ class LearningRepository {
     int? limit,
     int offset = 0,
   }) {
-    return guardApi(
+    Future<PathDetail> load() => guardApi(
       () async => (await _api.getPathApi().getPath(
         kind: kind,
         level: level,
@@ -31,7 +32,20 @@ class LearningRepository {
         offset: offset,
       )).data!,
     );
+    if (kind != null || level != null || limit != pathPageSize || offset != 0) {
+      return load();
+    }
+    final pending = _firstPathInFlight;
+    if (pending != null) return pending;
+    late final Future<PathDetail> request;
+    request = load().whenComplete(() {
+      if (identical(_firstPathInFlight, request)) discardPendingPath();
+    });
+    return _firstPathInFlight = request;
   }
+
+  /// Lần tải sau thao tác sửa lộ trình phải đọc dữ liệu mới.
+  void discardPendingPath() => _firstPathInFlight = null;
 
   /// Đánh dấu / bỏ đánh dấu một chữ Kanji đã thành thạo (dừng / tiếp tục ôn mọi khía cạnh của chữ).
   /// Trả trạng thái `mastered` server đã lưu.
@@ -59,6 +73,7 @@ class LearningRepository {
 }
 
 final learningRepositoryProvider = Provider<LearningRepository>((ref) {
+  ref.watch(sessionProvider.select((state) => state.activeUserId));
   return LearningRepository(ref.watch(japaneseApiProvider));
 });
 
@@ -97,13 +112,6 @@ final pathProvider = FutureProvider.autoDispose<PathDetail>((ref) {
 /// Trang đầu của danh sách lộ trình theo bộ lọc (màn Lộ trình); các trang sau lấy bằng `offset`.
 final pathListProvider = FutureProvider.autoDispose
     .family<PathDetail, PathFilter>((ref, filter) {
-      if (filter == noPathFilter) return ref.watch(pathProvider.future);
-      final userId = ref.watch(
-        sessionProvider.select((state) => state.activeUserId),
-      );
-      if (userId == null) {
-        throw StateError('Cần phiên đăng nhập để tải lộ trình.');
-      }
       return ref
           .watch(learningRepositoryProvider)
           .path(kind: filter.kind, level: filter.level, limit: pathPageSize);

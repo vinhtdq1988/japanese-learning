@@ -59,14 +59,18 @@ class AccountRepository {
     bool? soundEnabled,
     bool? visualEffectsEnabled,
   }) {
-    return _patch(<String, Object?>{
-      'displayName': ?displayName,
-      'language': ?language,
-      'timezone': ?timezone,
-      // Tùy chọn hiệu ứng (spec 005): chỉ lưu, không đụng lộ trình/kế hoạch, học viên thuộc lớp vẫn sửa được.
-      'soundEnabled': ?soundEnabled,
-      'visualEffectsEnabled': ?visualEffectsEnabled,
-    });
+    return _patch(
+      <String, Object?>{
+        'displayName': ?displayName,
+        'language': ?language,
+        'timezone': ?timezone,
+        'soundEnabled': ?soundEnabled,
+        'visualEffectsEnabled': ?visualEffectsEnabled,
+      },
+      // Bộ điều khiển hiệu ứng đã áp dụng hai tùy chọn ngay tại nơi người học thay đổi.
+      refreshProfile:
+          displayName != null || language != null || timezone != null,
+    );
   }
 
   /// Đổi email: bắt buộc kèm mật khẩu hiện tại. 401 nếu mật khẩu sai; 409 `EMAIL_TAKEN` /
@@ -81,14 +85,14 @@ class AccountRepository {
     });
   }
 
-  Future<Me> _patch(Map<String, Object?> body) {
+  Future<Me> _patch(Map<String, Object?> body, {bool refreshProfile = true}) {
     return guardApi(() async {
       final response = await _dio.patch<Map<String, dynamic>>(
         '/me',
         data: body,
       );
       final me = Me.fromJson(response.data!);
-      _onProfileChanged();
+      if (refreshProfile) _onProfileChanged();
       return me;
     });
   }
@@ -140,7 +144,7 @@ class AccountRepository {
   }
 }
 
-final accountRepositoryProvider = Provider<AccountRepository>((ref) {
+final Provider<AccountRepository> accountRepositoryProvider = Provider((ref) {
   // Mỗi tài khoản có yêu cầu đang chạy riêng. Đổi phiên bỏ kho của tài khoản cũ.
   final userId = ref.watch(
     sessionProvider.select((state) => state.activeUserId),
@@ -153,7 +157,7 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
     canReadProfile: userId != null,
     onProfileChanged: () {
       if (ref.read(sessionProvider).activeUserId == userId) {
-        ref.invalidate(meProvider);
+        ref.container.invalidate(meProvider);
       }
     },
   );

@@ -34,13 +34,11 @@ class _Harness {
 
   bool has(String key) => find.byKey(Key(key)).evaluate().isNotEmpty;
 
-  /// Rời màn hình bài học: khoảng thời gian học còn lại được ghi trước khi cây widget bị hủy.
+  /// Rời màn hình và để provider của phiên học tự hủy.
   Future<void> leave() async {
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/progress');
     await tester.pumpAndSettle();
-    // Provider tự hủy chạy sau khung hình cuối và gửi khoảng thời gian: cho các tác vụ đó chạy xong.
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.pump(const Duration(seconds: 1));
   }
 
   Future<void> answerFillBlank(String text) async {
@@ -383,7 +381,8 @@ void main() {
     expect(h.has('offline-banner'), isTrue);
 
     h.scenario.offline = false;
-    await h.tap('back-to-today');
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/today');
+    await tester.pumpAndSettle();
     await h.tap('start-item-1');
 
     expect(find.text('Câu 2/3'), findsOneWidget);

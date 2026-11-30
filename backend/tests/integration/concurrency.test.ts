@@ -194,9 +194,9 @@ describe('(c) khoảng thời gian chồng nhau từ hai cửa sổ → tổng =
       ctx.clock.advanceMs(40_000);
       expect((await post(url, submission)).body.duplicate).toBe(true);
 
-      ctx.clock.advanceMinutes(60);
+      ctx.clock.advanceMinutes(2);
       await startSession(api, learner, planItemId);
-      ctx.clock.advanceMinutes(11);
+      ctx.clock.advanceMinutes(6);
       for (const exercise of session.exercises.slice(1)) {
         const result = await post(url, {
           clientEventId: randomUUID(),
