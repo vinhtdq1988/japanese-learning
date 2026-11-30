@@ -92,7 +92,7 @@ Thay `RESEND_FROM` bằng địa chỉ thuộc tên miền đã xác minh. Sau k
 
 ### CI/CD qua SSH
 
-Workflow [Production CI/CD](../.github/workflows/production.yml) khởi chạy khi merge PR cập nhật `prod`. Workflow chạy TypeScript, unit test và build cả hai image trước khi deploy commit đầu nhánh `prod`. Bước deploy yêu cầu nhánh được bảo vệ và CI đạt, build trên máy chủ, chạy migration khi API khởi động và đợi PostgreSQL, API, web báo khỏe.
+Workflow [Production CI/CD](../.github/workflows/production.yml) chạy TypeScript, unit test và build cả hai image khi mở PR vào `prod`. Sau khi merge, workflow chỉ deploy commit đầu nhánh `prod` khi nhánh được bảo vệ và CI đạt. Workflow build trên máy chủ, chạy migration khi API khởi động và đợi PostgreSQL, API, web báo khỏe.
 
 Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh triển khai ở `prod` và cấu hình các giá trị sau.
 
@@ -120,7 +120,7 @@ RESEND_FROM="Japanese Learning <no-reply@example.com>"
 
 Đặt cùng mật khẩu PostgreSQL trong `POSTGRES_PASSWORD` và `DATABASE_URL`, mã hóa theo URL trong `DATABASE_URL` nếu mật khẩu có ký tự đặc biệt. Với stack Compose đã chạy, kiểm tra tên project `japanese-learning` để workflow dùng đúng volume CSDL và đặt thông tin kết nối của CSDL hiện tại. Thay `POSTGRES_PASSWORD` trong env chỉ áp dụng khi PostgreSQL khởi tạo volume mới. Production chỉ khởi chạy `db`, `api` và `web`, với PostgreSQL nằm trong mạng nội bộ Compose. [Cách Docker Compose ghi đè cấu hình](https://docs.docker.com/reference/compose-file/merge/#reset-value)
 
-Trong GitHub **Settings → Branches**, rule cho `prod` yêu cầu PR, áp dụng cả với admin. Push trực tiếp, force push và xóa nhánh bị chặn. `production-ci` chạy sau merge và là điều kiện của bước deploy. [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+Trong GitHub **Settings → Branches**, rule cho `prod` yêu cầu PR và status check `production-ci`, áp dụng cả với admin. Push trực tiếp, force push và xóa nhánh bị chặn. [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
 ### Chính sách bảo mật theo môi trường
 
