@@ -23,6 +23,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check deployment scripts
+        run: |
+          for script in scripts/{deploy-production-ssh,deploy-production,ensure-production-docker}.sh; do
+            bash -n "$script"
+          done
+
       - name: Test the backend
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo/backend node:22-slim bash -ec '

@@ -19,16 +19,20 @@ if [[ "$RESEND_API" == *$'\n'* || "$RESEND_API" == *$'\r'* ]]; then
   echo 'RESEND_API must be a single line' >&2
   exit 1
 fi
+if [[ "$SSHPASS" == *$'\n'* || "$SSHPASS" == *$'\r'* ]]; then
+  echo 'SSH_PASSWORD must be a single line' >&2
+  exit 1
+fi
 
 umask 077
 known_hosts=$(mktemp)
 trap 'rm -f -- "$known_hosts"' EXIT
 printf '%s\n' "$SSH_KNOWN_HOSTS" > "$known_hosts"
 
-# Send the key in the encrypted stdin stream, followed by the tracked source archive.
+# Send the Resend key and sudo password over SSH stdin before the tracked source archive.
 remote_script=$(base64 -w 0 scripts/deploy-production.sh)
 {
-  printf '%s\n' "$RESEND_API"
+  printf '%s\n' "$RESEND_API" "$SSHPASS"
   git archive --format=tar.gz "$GITHUB_SHA"
 } | sshpass -e ssh -T -p "$SSH_PORT" -l "$SSH_USERNAME" \
   -o "UserKnownHostsFile=$known_hosts" -o GlobalKnownHostsFile=/dev/null \
