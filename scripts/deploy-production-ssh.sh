@@ -24,6 +24,12 @@ if [[ "$SSHPASS" == *$'\n'* || "$SSHPASS" == *$'\r'* ]]; then
   exit 1
 fi
 
+production_env=${PRODUCTION_ENV_FILE:-}
+if [[ -z "$production_env" &&
+      -n "${JWT_SECRET:-}${POSTGRES_PASSWORD:-}${DATABASE_URL:-}${APP_BASE_URL:-}${RESEND_FROM:-}" ]]; then
+  production_env=$(bash scripts/create-production-env.sh)
+fi
+
 umask 077
 known_hosts=$(mktemp)
 trap 'rm -f -- "$known_hosts"' EXIT
@@ -38,7 +44,7 @@ fi
 remote_script=$(base64 -w 0 scripts/deploy-production.sh)
 {
   printf '%s\n' "$RESEND_API" "$SSHPASS"
-  for contents in "$http_origin" "${PRODUCTION_ENV_FILE:-}" "${PRODUCTION_TLS_FULLCHAIN:-}" "${PRODUCTION_TLS_PRIVATE_KEY:-}"; do
+  for contents in "$http_origin" "$production_env" "${PRODUCTION_TLS_FULLCHAIN:-}" "${PRODUCTION_TLS_PRIVATE_KEY:-}"; do
     printf '%s' "$contents" | base64 -w 0
     printf '\n'
   done

@@ -99,7 +99,12 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 | Tên | Loại | Giá trị |
 | --- | --- | --- |
 | `RESEND_API` | Secret | API key Resend. Workflow truyền vào container dưới tên `RESEND_API_KEY`. |
-| `PRODUCTION_ENV_FILE` | Secret | Toàn bộ nội dung dotenv bên dưới, dùng khi cấp cấu hình qua GitHub Actions. |
+| `JWT_SECRET` | Secret | Khóa JWT ngẫu nhiên dài ít nhất 32 ký tự. |
+| `POSTGRES_PASSWORD` | Secret | Mật khẩu PostgreSQL của stack production. |
+| `DATABASE_URL` | Secret | URL kết nối PostgreSQL dành cho API. |
+| `APP_BASE_URL` | Secret | Origin công khai của ứng dụng. Có thể bỏ qua nếu đã đặt `PRODUCTION_HTTP_ORIGIN`. |
+| `RESEND_FROM` | Secret | Địa chỉ gửi thuộc tên miền đã xác minh trên Resend, có thể kèm tên hiển thị. |
+| `PRODUCTION_ENV_FILE` | Secret | Tùy chọn. Toàn bộ nội dung dotenv. Nếu có, workflow ưu tiên secret này. |
 | `PRODUCTION_HTTP_ORIGIN` | Variable | Origin HTTP ở cổng 80 để thử nghiệm, ví dụ `http://192.0.2.1`. Ghi đè `APP_BASE_URL` và chọn chế độ HTTP. |
 | `PRODUCTION_TLS_FULLCHAIN` | Secret | Nội dung PEM của `fullchain.pem`, gồm chứng chỉ máy chủ và chuỗi trung gian. |
 | `PRODUCTION_TLS_PRIVATE_KEY` | Secret | Nội dung PEM của `privkey.pem`, khóa riêng tương ứng và không có mật khẩu. |
@@ -116,7 +121,7 @@ Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`.
 - Để thử nghiệm qua IP, đặt `PRODUCTION_HTTP_ORIGIN` thành `http://<địa-chỉ-ip>`. Khi biến này và cả hai secret TLS đều trống, nếu thiếu bộ PEM trên máy chủ, workflow cũng chọn HTTP khi `APP_BASE_URL` trong dotenv là origin `http://` ở cổng 80. Nginx phục vụ app và API ở cổng 80, không cần PEM. HTTP truyền mật khẩu và token không mã hóa, nên chỉ dùng dữ liệu thử nghiệm.
 - Để triển khai HTTPS, đặt `APP_BASE_URL` thành origin `https://` và để trống `PRODUCTION_HTTP_ORIGIN`. Có thể cấp qua hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.
 
-Lưu cấu hình dưới đây trong secret `PRODUCTION_ENV_FILE`. Workflow chuyển nội dung qua SSH và dọn file tạm sau mỗi lần deploy. Nếu secret trống, workflow đọc `~/japanese-learning/.env` trên máy chủ. Với cách này, đặt quyền file là `chmod 600` cho tài khoản deploy.
+Đặt các secret riêng trong `Prod_env` với giá trị mỗi secret trên một dòng. Workflow dùng chúng để tạo nội dung dotenv, chuyển qua SSH và dọn file tạm sau mỗi lần deploy. Nếu dùng secret `PRODUCTION_ENV_FILE`, lưu toàn bộ nội dung theo mẫu bên dưới. Khi không cấu hình nguồn nào trên GitHub, workflow đọc `~/japanese-learning/.env` trên máy chủ. Với cách này, đặt quyền file là `chmod 600` cho tài khoản deploy.
 
 ```dotenv
 JWT_SECRET=replace_with_random_value_at_least_32_characters

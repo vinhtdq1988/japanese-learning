@@ -25,7 +25,7 @@ jobs:
 
       - name: Check deployment scripts
         run: |
-          for script in scripts/{deploy-production-ssh,deploy-production,ensure-production-docker}.sh; do
+          for script in scripts/{create-production-env,deploy-production-ssh,deploy-production,ensure-production-docker}.sh; do
             bash -n "$script"
           done
 
@@ -105,6 +105,11 @@ jobs:
         env:
           RESEND_API: ${{ secrets.RESEND_API }}
           PRODUCTION_ENV_FILE: ${{ secrets.PRODUCTION_ENV_FILE }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          RESEND_FROM: ${{ secrets.RESEND_FROM }}
           PRODUCTION_HTTP_ORIGIN: ${{ vars.PRODUCTION_HTTP_ORIGIN }}
           PRODUCTION_TLS_FULLCHAIN: ${{ secrets.PRODUCTION_TLS_FULLCHAIN }}
           PRODUCTION_TLS_PRIVATE_KEY: ${{ secrets.PRODUCTION_TLS_PRIVATE_KEY }}
