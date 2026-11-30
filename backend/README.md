@@ -100,7 +100,7 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 | --- | --- | --- |
 | `RESEND_API` | Secret | API key Resend. Workflow truyền vào container dưới tên `RESEND_API_KEY`. |
 | `PRODUCTION_ENV_FILE` | Secret | Toàn bộ nội dung dotenv bên dưới, dùng khi cấp cấu hình qua GitHub Actions. |
-| `PRODUCTION_HTTP_ORIGIN` | Variable | Origin HTTP ở cổng 80 để thử nghiệm, ví dụ `http://192.0.2.1`. Để trống để dùng HTTPS. |
+| `PRODUCTION_HTTP_ORIGIN` | Variable | Origin HTTP ở cổng 80 để thử nghiệm, ví dụ `http://192.0.2.1`. Ghi đè `APP_BASE_URL` và chọn chế độ HTTP. |
 | `PRODUCTION_TLS_FULLCHAIN` | Secret | Nội dung PEM của `fullchain.pem`, gồm chứng chỉ máy chủ và chuỗi trung gian. |
 | `PRODUCTION_TLS_PRIVATE_KEY` | Secret | Nội dung PEM của `privkey.pem`, khóa riêng tương ứng và không có mật khẩu. |
 | `SSH_PASSWORD` | Secret | Mật khẩu tài khoản deploy, cũng dùng cho `sudo` nếu được hỏi. |
@@ -113,8 +113,8 @@ Workflow kiểm tra Docker Engine, Compose từ v2.24.4 và Buildx trước khi 
 
 Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`.
 
-- Để thử nghiệm qua IP, đặt `PRODUCTION_HTTP_ORIGIN` thành `http://<địa-chỉ-ip>`. Nginx phục vụ app và API ở cổng 80, không cần PEM. Origin này ghi đè `APP_BASE_URL` cho các liên kết trong email. HTTP truyền mật khẩu và token không mã hóa, nên chỉ dùng dữ liệu thử nghiệm.
-- Khi `PRODUCTION_HTTP_ORIGIN` trống, HTTPS cần hai file PEM. Có thể cấp qua hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.
+- Để thử nghiệm qua IP, đặt `PRODUCTION_HTTP_ORIGIN` thành `http://<địa-chỉ-ip>`. Khi biến này và cả hai secret TLS đều trống, nếu thiếu bộ PEM trên máy chủ, workflow cũng chọn HTTP khi `APP_BASE_URL` trong dotenv là origin `http://` ở cổng 80. Nginx phục vụ app và API ở cổng 80, không cần PEM. HTTP truyền mật khẩu và token không mã hóa, nên chỉ dùng dữ liệu thử nghiệm.
+- Để triển khai HTTPS, đặt `APP_BASE_URL` thành origin `https://` và để trống `PRODUCTION_HTTP_ORIGIN`. Có thể cấp qua hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.
 
 Lưu cấu hình dưới đây trong secret `PRODUCTION_ENV_FILE`. Workflow chuyển nội dung qua SSH và dọn file tạm sau mỗi lần deploy. Nếu secret trống, workflow đọc `~/japanese-learning/.env` trên máy chủ. Với cách này, đặt quyền file là `chmod 600` cho tài khoản deploy.
 
