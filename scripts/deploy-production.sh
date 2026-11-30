@@ -51,7 +51,8 @@ fi
 
 release_dir=$(mktemp -d "$deploy_root/.release-$revision.XXXXXXXX")
 trap 'rm -rf -- "$release_dir"' EXIT
-tar -xzf - -C "$release_dir"
+# Docker copies source modes into its images, where the API runs as a non-root user.
+(umask 022; tar -xzf - -C "$release_dir")
 if [[ -n "$production_env_encoded" ]]; then
   env_file="$release_dir/.env.production"
   printf '%s' "$production_env_encoded" | base64 --decode > "$env_file"
