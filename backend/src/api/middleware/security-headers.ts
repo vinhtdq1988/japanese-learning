@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 
 // Header bảo mật cho phản hồi API (R16): CSP, HSTS và các header phòng thủ cơ bản.
-// CSP của client web (phục vụ bởi nginx) được cấu hình ở `client/nginx.conf` (T118) và `client/web/index.html` (T116).
+// CSP của client web được cấu hình ở `client/nginx-app.conf` (T118).
 
 /** CSP chặt cho API: API chỉ trả JSON nên không cho phép tải bất kỳ tài nguyên nào. */
 export const API_CONTENT_SECURITY_POLICY =

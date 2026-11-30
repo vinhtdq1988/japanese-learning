@@ -19,7 +19,7 @@ services:
     image: japanese-learning-web:${DEPLOY_REVISION:?Set DEPLOY_REVISION}
     restart: unless-stopped
     volumes:
-      - ${DEPLOY_CERTS_DIR:?Set DEPLOY_CERTS_DIR}:/etc/nginx/certs:ro
+      - ${DEPLOY_CERTS_DIR:-./certs}:/etc/nginx/certs:ro
     healthcheck:
       test: [CMD, wget, --no-check-certificate, -q, -O, /dev/null, "https://127.0.0.1/"]
       interval: 10s

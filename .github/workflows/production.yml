@@ -43,6 +43,27 @@ jobs:
           JWT_SECRET: ci-placeholder-for-compose-parsing-only
         run: docker compose --profile app build api web
 
+      - name: Verify HTTP deployment without certificates
+        env:
+          JWT_SECRET: ci-placeholder-for-compose-parsing-only
+          POSTGRES_PASSWORD: ci-placeholder
+          DATABASE_URL: postgres://japanese:ci-placeholder@db:5432/japanese_learning
+          APP_BASE_URL: http://192.0.2.1
+          RESEND_API_KEY: ci-placeholder
+          RESEND_FROM: ci@example.com
+          DEPLOY_REVISION: ci-http
+        run: |
+          compose=(docker compose --profile app -f docker-compose.yml -f docker-compose.production.yml -f docker-compose.production.http.yml)
+          "${compose[@]}" config --format json | jq -e '
+            .services.web | (.ports | length == 1 and .[0].target == 80) and (.volumes // [] | length == 0)
+          '
+          "${compose[@]}" build web
+          container=$(docker run --detach --rm --add-host api:127.0.0.1 --publish 127.0.0.1::80 japanese-learning-web:ci-http)
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          address=$(docker port "$container" 80/tcp)
+          status=$(curl --silent --show-error --retry 5 --retry-connrefused --max-time 5 --output /dev/null --write-out '%{http_code}' "http://$address/")
+          [[ "$status" == 200 ]]
+
   deploy:
     name: Deploy to production
     needs: verify
@@ -84,6 +105,7 @@ jobs:
         env:
           RESEND_API: ${{ secrets.RESEND_API }}
           PRODUCTION_ENV_FILE: ${{ secrets.PRODUCTION_ENV_FILE }}
+          PRODUCTION_HTTP_ORIGIN: ${{ vars.PRODUCTION_HTTP_ORIGIN }}
           PRODUCTION_TLS_FULLCHAIN: ${{ secrets.PRODUCTION_TLS_FULLCHAIN }}
           PRODUCTION_TLS_PRIVATE_KEY: ${{ secrets.PRODUCTION_TLS_PRIVATE_KEY }}
           IP_ADDRESS: ${{ vars.IP_ADDRESS || secrets.IP_ADDRESS }}

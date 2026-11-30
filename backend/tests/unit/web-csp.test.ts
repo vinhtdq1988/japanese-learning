@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const indexHtml = readFileSync(path.join(root, 'client/web/index.html'), 'utf8');
 const nginxConf = readFileSync(path.join(root, 'client/nginx.conf'), 'utf8');
+const nginxHttpConf = readFileSync(path.join(root, 'client/nginx-http.conf'), 'utf8');
+const nginxAppConf = readFileSync(path.join(root, 'client/nginx-app.conf'), 'utf8');
 const startClientPs1 = readFileSync(path.join(root, 'scripts/start-client.ps1'), 'utf8');
 const dockerfile = readFileSync(path.join(root, 'client/Dockerfile'), 'utf8');
 
@@ -50,10 +52,10 @@ function expectStrict(policy: Map<string, string[]>): void {
 
 describe('CSP của client web', () => {
   // C-01: meta CSP chặt trong mẫu dùng chung sẽ chặn script nội tuyến của dev server khi chạy local (trang trắng).
-  it('index.html không có thẻ meta CSP (CSP release chỉ khai báo bằng header ở client/nginx.conf)', () => {
+  it('index.html không có thẻ meta CSP (CSP release chỉ khai báo bằng header ở client/nginx-app.conf)', () => {
     expect(
       indexHtml,
-      'thẻ meta CSP trong index.html chặn công cụ chạy thử ở local; CSP release chỉ khai báo ở client/nginx.conf',
+      'thẻ meta CSP trong index.html chặn công cụ chạy thử ở local; CSP release chỉ khai báo ở client/nginx-app.conf',
     ).not.toMatch(/http-equiv\s*=\s*["']?Content-Security-Policy/i);
   });
 
@@ -76,9 +78,9 @@ describe('CSP của client web', () => {
   // C-03 + C-04: header CSP của nginx là nguồn duy nhất của bản release.
   it('nginx gửi đúng một CSP chặt ở mức server (always) kèm frame-ancestors none', () => {
     const matches = [
-      ...nginxConf.matchAll(/add_header\s+Content-Security-Policy\s+"([^"]+)"([^;]*);/g),
+      ...nginxAppConf.matchAll(/add_header\s+Content-Security-Policy\s+"([^"]+)"([^;]*);/g),
     ];
-    expect(matches, 'nginx.conf phải có đúng một header CSP').toHaveLength(1);
+    expect(matches, 'nginx-app.conf phải có đúng một header CSP').toHaveLength(1);
     expect(matches[0]![2], 'header CSP thiếu `always`').toMatch(/\balways\b/);
     const policy = directives(matches[0]![1]!);
     expectStrict(policy);
@@ -90,7 +92,10 @@ describe('CSP của client web', () => {
   // C-05: nginx bỏ header cấp server nếu khối location có add_header, làm mất CSP một cách âm thầm.
   it('nginx có HSTS và không khối location nào chứa add_header', () => {
     expect(nginxConf).toMatch(/add_header\s+Strict-Transport-Security\s+"[^"]+"\s+always\s*;/);
-    const blocks = [...nginxConf.matchAll(/location[^{]*\{([^}]*)\}/g)];
+    expect(nginxConf).toContain('include /etc/nginx/nginx-app.conf;');
+    expect(nginxHttpConf).toContain('include /etc/nginx/nginx-app.conf;');
+    expect(nginxHttpConf).not.toMatch(/ssl_certificate|Strict-Transport-Security|return\s+30[1278]/);
+    const blocks = [...nginxAppConf.matchAll(/location[^{]*\{([^}]*)\}/g)];
     expect(blocks.length, 'không tìm thấy khối location nào để kiểm tra').toBeGreaterThan(0);
     for (const block of blocks) {
       expect(
@@ -107,7 +112,7 @@ describe('CSP của client web', () => {
       .find((line) => /^\s*RUN\s.*flutter build web/.test(line));
     expect(buildLine, 'Dockerfile thiếu lệnh RUN flutter build web').toBeDefined();
     const message =
-      'thiếu --no-web-resources-cdn thì CanvasKit tải từ gstatic và bị CSP chặn; cấm khắc phục bằng cách nới nginx.conf';
+      'thiếu --no-web-resources-cdn thì CanvasKit tải từ gstatic và bị CSP chặn; cấm khắc phục bằng cách nới nginx-app.conf';
     expect(buildLine, message).toContain('--no-web-resources-cdn');
     const { prod } = psBranches(startClientPs1);
     expect(prod, message).toMatch(/flutter build web[^\r\n]*--no-web-resources-cdn/);

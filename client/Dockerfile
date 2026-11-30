@@ -17,8 +17,15 @@ RUN flutter pub get
 RUN flutter build web --release --wasm --no-web-resources-cdn --base-href /
 RUN dart tool/prepare_web_fonts.dart build/web
 
-FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+FROM nginx:1.27-alpine AS web-base
+COPY nginx-app.conf /etc/nginx/nginx-app.conf
 COPY --from=build /app/client/build/web /usr/share/nginx/html
+
+FROM web-base AS http
+COPY nginx-http.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+
+FROM web-base AS https
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Chứng chỉ TLS được gắn vào /etc/nginx/certs (fullchain.pem, privkey.pem) khi chạy; xem backend/README.md.
 EXPOSE 80 443

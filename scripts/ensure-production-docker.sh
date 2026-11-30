@@ -10,7 +10,7 @@ as_root() {
 
 deploy_docker() {
   if [[ "$docker_use_sudo" == true ]]; then
-    as_root --preserve-env=RESEND_API_KEY,DEPLOY_CERTS_DIR,DEPLOY_REVISION docker "$@"
+    as_root --preserve-env=RESEND_API_KEY,DEPLOY_CERTS_DIR,DEPLOY_REVISION,APP_BASE_URL docker "$@"
   else
     docker "$@"
   fi
