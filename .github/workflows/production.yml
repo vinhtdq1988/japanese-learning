@@ -49,7 +49,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/prod' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    environment: production
+    environment: Prod_env
     concurrency:
       group: production-deploy
       cancel-in-progress: false

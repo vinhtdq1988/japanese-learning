@@ -94,7 +94,7 @@ Thay `RESEND_FROM` bằng địa chỉ thuộc tên miền đã xác minh. Sau k
 
 Workflow [Production CI/CD](../.github/workflows/production.yml) chạy TypeScript, unit test và build cả hai image khi mở PR vào `prod`. Sau khi merge, workflow chỉ deploy commit đầu nhánh `prod` khi nhánh được bảo vệ và CI đạt. Workflow build trên máy chủ, chạy migration khi API khởi động và đợi PostgreSQL, API, web báo khỏe.
 
-Trong GitHub **Settings → Environments → production**, giới hạn nhánh triển khai ở `prod` và cấu hình các giá trị sau.
+Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh triển khai ở `prod` và cấu hình các giá trị sau.
 
 | Tên | Loại | Giá trị |
 | --- | --- | --- |
