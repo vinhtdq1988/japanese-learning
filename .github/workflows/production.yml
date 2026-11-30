@@ -84,6 +84,8 @@ jobs:
         env:
           RESEND_API: ${{ secrets.RESEND_API }}
           PRODUCTION_ENV_FILE: ${{ secrets.PRODUCTION_ENV_FILE }}
+          PRODUCTION_TLS_FULLCHAIN: ${{ secrets.PRODUCTION_TLS_FULLCHAIN }}
+          PRODUCTION_TLS_PRIVATE_KEY: ${{ secrets.PRODUCTION_TLS_PRIVATE_KEY }}
           IP_ADDRESS: ${{ vars.IP_ADDRESS || secrets.IP_ADDRESS }}
           SSH_USERNAME: ${{ vars.SSH_USERNAME || secrets.SSH_USERNAME }}
           SSHPASS: ${{ secrets.SSH_PASSWORD }}
