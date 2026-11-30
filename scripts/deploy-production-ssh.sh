@@ -29,12 +29,14 @@ known_hosts=$(mktemp)
 trap 'rm -f -- "$known_hosts"' EXIT
 printf '%s\n' "$SSH_KNOWN_HOSTS" > "$known_hosts"
 
-# Send the keys and optional dotenv contents over SSH stdin before the tracked source archive.
+# Send the credentials and optional dotenv and TLS files before the tracked source archive.
 remote_script=$(base64 -w 0 scripts/deploy-production.sh)
 {
   printf '%s\n' "$RESEND_API" "$SSHPASS"
-  printf '%s' "${PRODUCTION_ENV_FILE:-}" | base64 -w 0
-  printf '\n'
+  for contents in "${PRODUCTION_ENV_FILE:-}" "${PRODUCTION_TLS_FULLCHAIN:-}" "${PRODUCTION_TLS_PRIVATE_KEY:-}"; do
+    printf '%s' "$contents" | base64 -w 0
+    printf '\n'
+  done
   git archive --format=tar.gz "$GITHUB_SHA"
 } | sshpass -e ssh -T -p "$SSH_PORT" -l "$SSH_USERNAME" \
   -o "UserKnownHostsFile=$known_hosts" -o GlobalKnownHostsFile=/dev/null \

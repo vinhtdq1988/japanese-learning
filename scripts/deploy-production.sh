@@ -9,20 +9,29 @@ if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 deploy_root="$HOME/japanese-learning"
-for file in certs/fullchain.pem certs/privkey.pem; do
-  if [[ ! -f "$deploy_root/$file" || ! -r "$deploy_root/$file" ]]; then
-    printf 'Missing or unreadable production file %s\n' "$deploy_root/$file" >&2
-    exit 1
-  fi
-done
-
+mkdir -p -- "$deploy_root"
 exec 9>"$deploy_root/.deploy.lock"
 flock -w 30 9
 
 IFS= read -r resend_api_key
 IFS= read -r sudo_password
 IFS= read -r production_env_encoded
+IFS= read -r fullchain_encoded
+IFS= read -r private_key_encoded
 : "${resend_api_key:?Empty Resend API key}"
+
+certs_dir="$deploy_root/certs"
+if [[ -z "$fullchain_encoded" && -z "$private_key_encoded" ]]; then
+  for file in "$certs_dir/fullchain.pem" "$certs_dir/privkey.pem"; do
+    if [[ ! -f "$file" || ! -r "$file" || ! -s "$file" ]]; then
+      printf 'Missing, empty, or unreadable TLS file %s. Install both PEM files for the SSH user or set PRODUCTION_TLS_FULLCHAIN and PRODUCTION_TLS_PRIVATE_KEY in Prod_env.\n' "$file" >&2
+      exit 1
+    fi
+  done
+elif [[ -z "$fullchain_encoded" || -z "$private_key_encoded" ]]; then
+  echo 'Set both PRODUCTION_TLS_FULLCHAIN and PRODUCTION_TLS_PRIVATE_KEY in Prod_env.' >&2
+  exit 1
+fi
 
 env_file="$deploy_root/.env"
 if [[ -z "$production_env_encoded" && ( ! -f "$env_file" || ! -r "$env_file" ) ]]; then
@@ -39,13 +48,40 @@ if [[ -n "$production_env_encoded" ]]; then
   unset production_env_encoded
 fi
 
+if [[ -n "$fullchain_encoded" ]]; then
+  cert_stage="$release_dir/.tls-stage"
+  mkdir -- "$cert_stage"
+  printf '%s' "$fullchain_encoded" | base64 --decode > "$cert_stage/fullchain.pem"
+  printf '%s' "$private_key_encoded" | base64 --decode > "$cert_stage/privkey.pem"
+  unset fullchain_encoded private_key_encoded
+  if ! openssl x509 -in "$cert_stage/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 ||
+     ! cert_key=$(openssl x509 -in "$cert_stage/fullchain.pem" -noout -pubkey 2>/dev/null) ||
+     ! private_key=$(openssl pkey -in "$cert_stage/privkey.pem" -passin pass: -pubout 2>/dev/null) ||
+     [[ "$cert_key" != "$private_key" ]]; then
+    echo 'Production TLS secrets must contain an unexpired PEM certificate chain and its matching PEM private key.' >&2
+    exit 1
+  fi
+
+  # Keep the bind mount available across container restarts and isolate certificate rotations.
+  bundle_id=$(cd "$cert_stage" && sha256sum fullchain.pem privkey.pem | sha256sum)
+  bundle_store="$deploy_root/.tls-bundles"
+  certs_dir="$bundle_store/${bundle_id%% *}"
+  mkdir -p -- "$bundle_store"
+  if [[ ! -d "$certs_dir" ]]; then
+    mv -T -- "$cert_stage" "$certs_dir"
+  else
+    rm -- "$cert_stage/fullchain.pem" "$cert_stage/privkey.pem"
+    rmdir -- "$cert_stage"
+  fi
+fi
+
 cd "$release_dir"
 source scripts/ensure-production-docker.sh
 ensure_production_docker
 
 export RESEND_API_KEY="$resend_api_key"
 unset resend_api_key
-export DEPLOY_CERTS_DIR="$deploy_root/certs"
+export DEPLOY_CERTS_DIR="$certs_dir"
 export DEPLOY_REVISION="$revision"
 compose=(compose --project-name japanese-learning --env-file "$env_file"
   -f docker-compose.yml -f docker-compose.production.yml --profile app)
