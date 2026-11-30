@@ -1,8 +1,6 @@
 name: Production CI/CD
 
 on:
-  pull_request:
-    branches: [prod]
   push:
     branches: [prod]
 
