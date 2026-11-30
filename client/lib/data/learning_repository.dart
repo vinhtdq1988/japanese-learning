@@ -97,6 +97,13 @@ final pathProvider = FutureProvider.autoDispose<PathDetail>((ref) {
 /// Trang đầu của danh sách lộ trình theo bộ lọc (màn Lộ trình); các trang sau lấy bằng `offset`.
 final pathListProvider = FutureProvider.autoDispose
     .family<PathDetail, PathFilter>((ref, filter) {
+      if (filter == noPathFilter) return ref.watch(pathProvider.future);
+      final userId = ref.watch(
+        sessionProvider.select((state) => state.activeUserId),
+      );
+      if (userId == null) {
+        throw StateError('Cần phiên đăng nhập để tải lộ trình.');
+      }
       return ref
           .watch(learningRepositoryProvider)
           .path(kind: filter.kind, level: filter.level, limit: pathPageSize);

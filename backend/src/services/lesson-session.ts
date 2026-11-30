@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { DbExecutor } from '../db/client.js';
 import { findActiveMembershipByUser } from '../db/repositories/class-memberships.js';
@@ -22,6 +23,7 @@ import {
   saveTopicStats,
 } from '../db/repositories/topic-stats.js';
 import {
+  advanceSessionActivity,
   countPrimaryResults,
   ensureUnitInProgress,
   findOpenExtraSession,
@@ -245,7 +247,10 @@ async function startPlanItemSession(
     // Hai cửa sổ cùng mở một mục: xếp hàng để chỉ tạo một phiên.
     await lockKey(tx, `session:${planItemId}`);
     const existing = await findSessionForPlanItem(tx, userId, planItemId);
-    if (existing) return toSessionDto(tx, existing);
+    if (existing) {
+      await advanceSessionActivity(tx, existing.id, deps.clock.now());
+      return toSessionDto(tx, existing);
+    }
 
     if (item.type === 'review_batch') {
       return startReviewSession(tx, deps, userId, profile, item, planLocalDate);
@@ -264,6 +269,7 @@ async function startPlanItemSession(
       snapshot: snapshot as unknown as Record<string, unknown>,
       status: 'in_progress',
       startedAt: now,
+      lastActivityAt: now,
     });
     await ensureUnitInProgress(tx, userId, item.unitId, now);
     await markPlanItemInProgress(tx, planItemId);
@@ -299,6 +305,7 @@ async function startReviewSession(
   if (snapshot.exercises.length === 0) {
     throw new AppError(404, 'NOT_FOUND', 'Các mục ôn này hiện không còn khả dụng');
   }
+  const now = deps.clock.now();
   const session = await insertSession(tx, {
     userId,
     planItemId: item.id,
@@ -306,7 +313,8 @@ async function startReviewSession(
     unitId: null,
     snapshot: snapshot as unknown as Record<string, unknown>,
     status: 'in_progress',
-    startedAt: deps.clock.now(),
+    startedAt: now,
+    lastActivityAt: now,
   });
   await markPlanItemInProgress(tx, item.id);
   return toSessionDto(tx, session);
@@ -334,7 +342,10 @@ async function startExtraSession(
   return deps.db.transaction(async (tx) => {
     await lockKey(tx, `extra:${userId}:${unitId}`);
     const existing = await findOpenExtraSession(tx, userId, unitId);
-    if (existing) return toSessionDto(tx, existing);
+    if (existing) {
+      await advanceSessionActivity(tx, existing.id, deps.clock.now());
+      return toSessionDto(tx, existing);
+    }
 
     const snapshot = await deps.contentCache.lessonSnapshot(unitId, profile.language);
     if (!snapshot || snapshot.exercises.length === 0) throw unitUnavailable();
@@ -348,6 +359,7 @@ async function startExtraSession(
       snapshot: snapshot as unknown as Record<string, unknown>,
       status: 'in_progress',
       startedAt: now,
+      lastActivityAt: now,
     });
     await ensureUnitInProgress(tx, userId, unitId, now);
     return toSessionDto(tx, session);
@@ -510,9 +522,16 @@ export async function submitAnswer(
   await assertPracticeSessionAllowed(deps, userId, session);
   const profile = await requireProfile(deps, userId);
   const graded = gradeExercise(exercise.type, exercise.payload, input.answer, snapshot.language);
-  const occurredAt = occurredAtOf(input.answeredAt, session, deps.clock.now());
+  const now = deps.clock.now();
+  const occurredAt = occurredAtOf(input.answeredAt, session, now);
 
   return deps.db.transaction(async (tx) => {
+    const active = await requireSession(tx, userId, session.id, { forUpdate: true });
+    if (active.status === 'completed') {
+      const existing = await findRecordByClientEvent(tx, userId, input.clientEventId);
+      if (existing) return replay(tx, existing);
+      throw new AppError(409, 'SESSION_COMPLETED', 'Phiên học đã hoàn thành');
+    }
     const inserted = await insertStudyRecord(tx, {
       userId,
       clientEventId: input.clientEventId,
@@ -530,6 +549,7 @@ export async function submitAnswer(
       localDate: toLocalDate(occurredAt, profile.timezone),
     });
     if (inserted) {
+      await recordServerActivity(tx, active, profile.timezone, now);
       // Thống kê mảng (T084) và lịch ôn (T077) cập nhật trong cùng giao dịch với bản ghi. Luôn khóa
       // mảng trước rồi mới khóa mục ôn để các giao dịch đồng thời không khóa chéo nhau.
       await updateTopicStats(tx, userId, inserted);
@@ -547,7 +567,40 @@ export async function submitAnswer(
 
 // --- Khoảng thời gian học ---
 
-/** `POST /sessions/{sessionId}/intervals`: ghi khoảng thời gian học, idempotent theo `clientEventId`. */
+// Mỗi hai mốc hoạt động chỉ tính tối đa 5 phút để giới hạn thời gian bỏ máy.
+const MAX_ACTIVE_GAP_SECONDS = 300;
+
+/** Gọi trong giao dịch đã khóa phiên, sau khi ghi thành công một hoạt động mới. */
+async function recordServerActivity(
+  db: DbExecutor,
+  session: SessionRow,
+  timezone: string,
+  now: Date,
+): Promise<void> {
+  const start = session.lastActivityAt;
+  if (!start) {
+    await advanceSessionActivity(db, session.id, now);
+    return;
+  }
+  const seconds = Math.floor((now.getTime() - start.getTime()) / 1000);
+  if (seconds < 1) return;
+  const durationSeconds = Math.min(seconds, MAX_ACTIVE_GAP_SECONDS);
+  await insertStudyInterval(db, {
+    userId: session.userId,
+    clientEventId: randomUUID(),
+    sessionId: session.id,
+    startedAt: start,
+    durationSeconds,
+    localDate: toLocalDate(start, timezone),
+  });
+  // Giữ lại phần lẻ dưới một giây cho lượt sau. Sau quãng nghỉ dài thì lấy mốc mới.
+  const next = seconds >= MAX_ACTIVE_GAP_SECONDS
+    ? now
+    : new Date(start.getTime() + durationSeconds * 1000);
+  await advanceSessionActivity(db, session.id, next);
+}
+
+/** `POST /sessions/{sessionId}/intervals`: tương thích client cũ, idempotent theo `clientEventId`. */
 export async function recordInterval(
   deps: ServiceDeps,
   userId: string,
@@ -645,6 +698,8 @@ export async function completeSession(
     }
 
     const now = deps.clock.now();
+    const profile = await getProfile(tx, userId);
+    if (profile) await recordServerActivity(tx, session, profile.timezone, now);
     // Trạng thái "trước" của thành tựu phải chụp trước khi đánh dấu phiên/đơn vị hoàn thành.
     const before = await snapshotBeforeCompletion(tx, userId, session);
     await markSessionCompleted(tx, session.id, now);

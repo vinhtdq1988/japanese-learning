@@ -36,6 +36,7 @@ async function freshSession() {
   learner = await onboardedLearner(api, ctx);
   const plan = await getToday(api, learner);
   session = await startSession(api, learner, plan.items[0].id);
+  return plan.items[0].id as string;
 }
 
 const post = (url: string, body: unknown, token = learner.token) =>
@@ -176,6 +177,50 @@ describe('(b) cùng phiên, cùng bài tập, client_event_id khác → một l�
 });
 
 describe('(c) khoảng thời gian chồng nhau từ hai cửa sổ → tổng = độ dài hợp', () => {
+  it('máy chủ ghi thời gian học từ hoạt động mới; bỏ lượt gửi lại và giới hạn quãng nghỉ', async () => {
+    const startedAt = ctx.clock.now();
+    try {
+      const planItemId = await freshSession();
+      const first = session.exercises[0];
+      const submission = {
+        clientEventId: randomUUID(),
+        exerciseId: first.id,
+        answer: await answerFor(ctx, first.id, true),
+        answeredAt: startedAt.toISOString(),
+      };
+      const url = `/sessions/${session.id}/answers`;
+      ctx.clock.advanceMs(75_000);
+      expect((await post(url, submission)).body.duplicate).toBe(false);
+      ctx.clock.advanceMs(40_000);
+      expect((await post(url, submission)).body.duplicate).toBe(true);
+
+      ctx.clock.advanceMinutes(60);
+      await startSession(api, learner, planItemId);
+      ctx.clock.advanceMinutes(11);
+      for (const exercise of session.exercises.slice(1)) {
+        const result = await post(url, {
+          clientEventId: randomUUID(),
+          exerciseId: exercise.id,
+          answer: await answerFor(ctx, exercise.id, true),
+        });
+        expect(result.status).toBe(200);
+      }
+
+      ctx.clock.advanceMs(30_000);
+      const complete = () => api.post(`/sessions/${session.id}/complete`, { token: learner.token });
+      const results = await Promise.all([complete(), complete()]);
+      for (const result of results) expect(result.body.minutesSpent).toBe(6.8);
+      const rows = await query(
+        ctx,
+        'SELECT duration_seconds FROM study_intervals WHERE session_id = $1 ORDER BY started_at',
+        [session.id],
+      );
+      expect(rows.map((row) => row.duration_seconds)).toEqual([75, 300, 30]);
+    } finally {
+      ctx.clock.set(startedAt);
+    }
+  });
+
   it('hai cửa sổ cùng đo giờ: tổng thời gian là hợp [0,60) ∪ [30,90) = 90 giây, không phải 120', async () => {
     await freshSession();
     const results = await Promise.all([

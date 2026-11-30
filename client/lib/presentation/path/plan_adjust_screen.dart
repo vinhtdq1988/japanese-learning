@@ -73,10 +73,8 @@ class PlanAdjustScreen extends ConsumerWidget {
       title: l10n.planAdjustTitle,
       child: profile.when(
         loading: () => const LoadingView(),
-        error: (Object error, StackTrace _) => ErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(profileProvider),
-        ),
+        error: (Object error, StackTrace _) =>
+            ErrorView(error: error, onRetry: () => ref.invalidate(meProvider)),
         data: (Profile data) => _AdjustForm(profile: data),
       ),
     );
@@ -217,6 +215,7 @@ class _AdjustFormState extends ConsumerState<_AdjustForm> {
       final updated = await action();
       if (!mounted) return;
       invalidatePlanViews(ref);
+      if (updated != null) ref.invalidate(meProvider);
       setState(() {
         if (updated != null) _adopt(updated);
         _busy = false;

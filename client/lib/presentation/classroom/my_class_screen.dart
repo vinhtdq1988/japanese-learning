@@ -73,7 +73,6 @@ class _MyClassScreenState extends ConsumerState<MyClassScreen> {
       // nguồn học để mọi điều khiển cá nhân mở lại ngay và Hôm nay/Lộ trình lấy lại lộ trình cá nhân.
       ref.read(lastClassNameProvider.notifier).set(null);
       ref.invalidate(meProvider);
-      ref.invalidate(navRolesProvider);
       invalidatePlanViews(ref);
       ScaffoldMessenger.of(
         context,

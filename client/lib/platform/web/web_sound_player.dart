@@ -14,6 +14,15 @@ import '../platform.dart';
 /// người học để vượt chính sách tự phát của trình duyệt (Safari chặt nhất). MỌI lỗi (bị chặn, giải mã hỏng,
 /// thiết bị tắt tiếng) được nuốt êm, không hiện cho người học.
 class WebSoundPlayer implements SoundPlayer {
+  WebSoundPlayer() {
+    _onVisibilityChange = ((web.Event _) {
+      if (web.document.hidden) unawaited(stopAll());
+    }).toJS;
+    web.document.addEventListener('visibilitychange', _onVisibilityChange);
+  }
+
+  static const _idleTimeout = Duration(seconds: 5);
+
   static const Map<SoundCue, String> _assets = <SoundCue, String>{
     SoundCue.correct: 'assets/sounds/correct.wav',
     SoundCue.incorrect: 'assets/sounds/incorrect.wav',
@@ -24,6 +33,10 @@ class WebSoundPlayer implements SoundPlayer {
 
   web.AudioContext? _context;
   web.AudioBufferSourceNode? _current;
+  late final JSFunction _onVisibilityChange;
+  Timer? _idleTimer;
+  bool _suspendRequested = false;
+  bool _disposed = false;
   final Map<SoundCue, Future<web.AudioBuffer?>> _buffers =
       <SoundCue, Future<web.AudioBuffer?>>{};
 
@@ -34,18 +47,33 @@ class WebSoundPlayer implements SoundPlayer {
   web.AudioContext _ensureContext() => _context ??= web.AudioContext();
 
   Future<void> _resume(web.AudioContext context) async {
-    if (context.state == 'suspended') await context.resume().toDart;
+    // suspend() đổi trạng thái bất đồng bộ. Xếp resume sau nó nếu một cue mới vừa đến.
+    if (context.state == 'running' && !_suspendRequested) return;
+    _suspendRequested = false;
+    await context.resume().toDart;
+  }
+
+  Future<void> _suspend(web.AudioContext context) async {
+    if (_suspendRequested) return;
+    _suspendRequested = true;
+    try {
+      await context.suspend().toDart;
+    } catch (_) {
+      // Trình duyệt có thể đã ngắt hoặc đóng ngữ cảnh.
+    }
+  }
+
+  void _armIdleTimeout() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(_idleTimeout, () => unawaited(stopAll()));
   }
 
   @override
   Future<void> prime() async {
+    if (_disposed || web.document.hidden) return;
+    if (_current == null) _armIdleTimeout();
     try {
-      final context = _ensureContext();
-      await _resume(context);
-      // Giải mã trước các cue để lần phát đầu tiên không bị trễ.
-      for (final cue in SoundCue.values) {
-        unawaited(_bufferFor(context, cue));
-      }
+      await _resume(_ensureContext());
     } catch (_) {
       // Nuốt êm: âm thanh chỉ là phần thưởng thêm (FR-024).
     }
@@ -69,36 +97,74 @@ class WebSoundPlayer implements SoundPlayer {
 
   @override
   Future<void> play(SoundCue cue) async {
+    if (_disposed || web.document.hidden) return;
     final token = ++_token;
+    _stopCurrent();
+    _armIdleTimeout();
     try {
-      _stopCurrent();
       final context = _ensureContext();
       await _resume(context);
+      if (token != _token) return;
       final buffer = await _bufferFor(context, cue);
       // Đã có lần phát/dừng mới hơn trong lúc chờ: bỏ lần này.
-      if (buffer == null || token != _token) return;
-      final source = context.createBufferSource()
-        ..buffer = buffer
-        ..connect(context.destination);
-      source.start();
+      if (token != _token) return;
+      if (buffer == null) {
+        await stopAll();
+        return;
+      }
+      final source = context.createBufferSource();
       _current = source;
+      source.buffer = buffer;
+      source.onended = ((web.Event _) {
+        if (token != _token) return;
+        _current = null;
+        source.onended = null;
+        source.disconnect();
+        unawaited(_suspend(context));
+      }).toJS;
+      source.connect(context.destination);
+      source.start();
+      _idleTimer?.cancel();
     } catch (_) {
       // Nuốt êm (FR-024).
+      if (token == _token) await stopAll();
     }
   }
 
   @override
   Future<void> stopAll() async {
     _token++;
+    _idleTimer?.cancel();
     _stopCurrent();
+    final context = _context;
+    if (context != null) await _suspend(context);
   }
 
   void _stopCurrent() {
     final source = _current;
     _current = null;
     if (source == null) return;
+    source.onended = null;
     try {
       source.stop();
+    } catch (_) {}
+    source.disconnect();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _token++;
+    web.document.removeEventListener('visibilitychange', _onVisibilityChange);
+    _idleTimer?.cancel();
+    _stopCurrent();
+    final context = _context;
+    _context = null;
+    if (context != null) unawaited(_close(context));
+  }
+
+  Future<void> _close(web.AudioContext context) async {
+    try {
+      await context.close().toDart;
     } catch (_) {}
   }
 }

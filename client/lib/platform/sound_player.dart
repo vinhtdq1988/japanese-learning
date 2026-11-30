@@ -29,6 +29,6 @@ abstract interface class SoundPlayer {
   /// nuốt êm, không hiện cho người học (FR-024). Chỉ được gọi sau thao tác của người học (FR-025).
   Future<void> play(SoundCue cue);
 
-  /// Dừng mọi cue đang phát.
+  /// Dừng cue đang phát và hủy lượt phát đang chờ.
   Future<void> stopAll();
 }

@@ -49,7 +49,9 @@ class _PathScreenState extends ConsumerState<PathScreen> {
           }
           return ErrorView(
             error: error,
-            onRetry: () => ref.invalidate(pathListProvider),
+            onRetry: () => _filter == noPathFilter
+                ? ref.invalidate(pathProvider)
+                : ref.invalidate(pathListProvider(_filter)),
           );
         },
         data: (PathDetail data) => _framed(

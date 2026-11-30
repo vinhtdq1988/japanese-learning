@@ -257,6 +257,7 @@ class _OnboardingScreenState extends ConsumerState<_PersonalOnboardingScreen> {
           .complete(form);
       // Đã chuyển sang tài khoản thật: dữ liệu dùng thử còn lại (bài mẫu) không còn ý nghĩa.
       await ref.read(trialStateProvider.notifier).clear();
+      ref.invalidate(meProvider);
       ref.invalidate(todayProvider);
       ref.invalidate(pathProvider);
       // `PathSummary.notices` là nguồn duy nhất của thông báo phạm vi (không tự suy từ biểu mẫu).

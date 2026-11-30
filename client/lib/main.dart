@@ -15,7 +15,11 @@ void main() {
         timezoneProvider.overrideWithValue(WebTimezone()),
         linksProvider.overrideWithValue(WebLinks()),
         fileTransferProvider.overrideWithValue(WebFileTransfer()),
-        soundPlayerProvider.overrideWithValue(WebSoundPlayer()),
+        soundPlayerProvider.overrideWith((ref) {
+          final player = WebSoundPlayer();
+          ref.onDispose(player.dispose);
+          return player;
+        }),
       ],
       child: const JapaneseLearningApp(),
     ),

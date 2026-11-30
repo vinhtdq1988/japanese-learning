@@ -5,6 +5,7 @@ import 'package:japanese_api/japanese_api.dart';
 import '../platform/platform.dart';
 import '../platform/platform_providers.dart';
 import 'api_providers.dart';
+import 'query_cache.dart';
 import 'session_controller.dart';
 
 /// Truy cập tài khoản và hồ sơ của chính người học (T113, FR-002, FR-003): sửa tên/ngôn ngữ, đổi email
@@ -16,17 +17,20 @@ class AccountRepository {
     required SessionController session,
     required TokenStore tokenStore,
     required bool canReadProfile,
+    required void Function() onProfileChanged,
   }) : _api = api,
        _dio = dio,
        _session = session,
        _tokenStore = tokenStore,
-       _canReadProfile = canReadProfile;
+       _canReadProfile = canReadProfile,
+       _onProfileChanged = onProfileChanged;
 
   final JapaneseApi _api;
   final Dio _dio;
   final SessionController _session;
   final TokenStore _tokenStore;
   final bool _canReadProfile;
+  final void Function() _onProfileChanged;
   Future<Me>? _meInFlight;
 
   Future<Me> me() {
@@ -83,7 +87,9 @@ class AccountRepository {
         '/me',
         data: body,
       );
-      return Me.fromJson(response.data!);
+      final me = Me.fromJson(response.data!);
+      _onProfileChanged();
+      return me;
     });
   }
 
@@ -145,16 +151,21 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
     session: ref.read(sessionProvider.notifier),
     tokenStore: ref.watch(tokenStoreProvider),
     canReadProfile: userId != null,
+    onProfileChanged: () {
+      if (ref.read(sessionProvider).activeUserId == userId) {
+        ref.invalidate(meProvider);
+      }
+    },
   );
 });
 
-/// Tài khoản + hồ sơ hiện tại; tự hủy khi rời màn hình.
+/// Một bản hồ sơ dùng chung trên các màn hình trong cùng phiên đăng nhập.
 final meProvider = FutureProvider.autoDispose<Me>((ref) {
   final repository = ref.watch(accountRepositoryProvider);
   final request = repository.me();
   // Làm mới hồ sơ phải bắt đầu một lần đọc mới dù yêu cầu trước chưa xong.
   ref.onDispose(() => repository._releaseMe(request));
-  return request;
+  return cacheSuccessfulRead(ref, request, const Duration(seconds: 30));
 });
 
 /// Vai trò quyết định các mục điều hướng tổ chức/lớp (spec 004): chủ tổ chức thấy "Tổ chức" và "Lớp học",
@@ -177,10 +188,7 @@ class NavRoles {
 /// vai trò: bảo vệ thực sự ở server nên ẩn nhầm chỉ làm mất lối tắt.
 final navRolesProvider = FutureProvider.autoDispose<NavRoles>((ref) async {
   try {
-    final repository = ref.watch(accountRepositoryProvider);
-    final request = repository.me();
-    ref.onDispose(() => repository._releaseMe(request));
-    final me = await request;
+    final me = await ref.watch(meProvider.future);
     final roles = me.organization?.roles ?? const <MeOrganizationRolesEnum>[];
     return NavRoles(
       isOwner: roles.contains(MeOrganizationRolesEnum.owner),

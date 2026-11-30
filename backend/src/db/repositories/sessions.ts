@@ -153,6 +153,24 @@ export async function markSessionCompleted(
     .where(eq(lessonSessions.id, sessionId));
 }
 
+/** Dịch mốc hoạt động của phiên đang mở, kể cả khi nhiều tab gửi đồng thời. */
+export async function advanceSessionActivity(
+  db: DbExecutor,
+  sessionId: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .update(lessonSessions)
+    .set({ lastActivityAt: at })
+    .where(
+      and(
+        eq(lessonSessions.id, sessionId),
+        eq(lessonSessions.status, 'in_progress'),
+        sql`(${lessonSessions.lastActivityAt} is null or ${lessonSessions.lastActivityAt} < ${at})`,
+      ),
+    );
+}
+
 // --- Nội dung đơn vị (cho snapshot) ---
 
 export interface UnitContentRows {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/account_repository.dart';
 import '../../data/api/api_error.dart';
 import '../../data/api_providers.dart';
 import '../../data/classroom_repository.dart';
@@ -73,6 +74,7 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
           .read(classroomRepositoryProvider)
           .joinWithCode(_code);
       if (!mounted) return;
+      ref.invalidate(meProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

@@ -307,8 +307,7 @@ void main() {
       expect(h.has('summary-heading'), isTrue);
       expect(find.text('Bạn trả lời đúng 2/3 câu'), findsOneWidget);
       expect(h.scenario.completedSessions, contains('session-item-1'));
-      // Khoảng thời gian học đã được ghi và gửi lên.
-      expect(h.scenario.intervals, isNotEmpty);
+      expect(h.scenario.intervals, isEmpty);
 
       // Mục kế hoạch hoàn thành; ngày chưa hoàn thành vì còn mục 2.
       await h.tap('back-to-today');
@@ -372,6 +371,26 @@ void main() {
       await h.leave();
     },
   );
+
+  testWidgets('mở lại phiên gửi câu đang chờ mà không tải phiên lần hai', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await h.tap('start-item-1');
+    await h.tap('start-exercises');
+    h.scenario.offline = true;
+    await h.tap('choice-1');
+    expect(h.has('offline-banner'), isTrue);
+
+    h.scenario.offline = false;
+    await h.tap('back-to-today');
+    await h.tap('start-item-1');
+
+    expect(find.text('Câu 2/3'), findsOneWidget);
+    expect(h.env.backend.sent('POST /sessions'), hasLength(2));
+    expect(h.scenario.intervals, isEmpty);
+    await h.leave();
+  });
 
   testWidgets(
     'không báo hoàn thành khi chưa lưu xong: mất kết nối lúc hoàn thành rồi thử lại',

@@ -406,6 +406,7 @@ export const lessonSessions = pgTable(
     snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
     status: sessionStatus('status').notNull().default('in_progress'),
     startedAt: timestamptz('started_at').notNull().defaultNow(),
+    lastActivityAt: timestamptz('last_activity_at'),
     completedAt: timestamptz('completed_at'),
   },
   (t) => [index('lesson_sessions_user_idx').on(t.userId, t.status)],
