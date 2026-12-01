@@ -1,0 +1,37 @@
+# Nghiên cứu triển khai frontend web học tiếng Nhật
+
+## R1. Stack và bố cục ứng dụng
+
+- **Quyết định** Dùng package `frontend/` độc lập với React 19, TypeScript strict, Vite 8, Tailwind CSS 4 qua `@tailwindcss/vite`, React Router 7 và Playwright Test. Dùng Node.js 22 LTS từ 22.12 và pnpm 10.30.3 để đồng bộ công cụ với backend. Khóa phiên bản bằng `pnpm-lock.yaml` và chạy kiểm tra kiểu riêng trong quy trình build. [Node và template của Vite](https://vite.dev/guide/) · [Kiểm tra kiểu với Vite](https://vite.dev/guide/features.html#typescript) · [Tailwind với Vite](https://tailwindcss.com/docs/installation/using-vite) · [Thông số package backend](../../backend/package.json)
+- **Lý do** Tách frontend xây mới khỏi Flutter và giữ việc phát hành độc lập. Một SPA tĩnh gọi REST bằng `fetch` đáp ứng hai luồng. Component, hook và một provider phiên dùng chung đủ cho trạng thái giao diện và dữ liệu trong bộ nhớ.
+- **Phương án đã cân nhắc** Chỉnh trực tiếp Flutter giảm một hệ sinh thái công cụ, đồng thời giữ giới hạn Flutter của hiến pháp. Yêu cầu hiện tại là một frontend React độc lập. SSR và thư viện trạng thái toàn cục sẽ thêm công việc vận hành và đồng bộ state cho các luồng vốn đã dùng API.
+
+## R2. Khả năng tương thích liên kết và kết nối API
+
+- **Quyết định** Chọn `HashRouter` để phục vụ trực tiếp các URL đã có dạng `/#/...`. Giữ tham số `item`, `token`, `feature` và `from` đúng ngữ nghĩa từng luồng. `from` chỉ chấp nhận đường dẫn nội bộ đã biết thuộc hai câu chuyện. Dùng API cùng origin, giữ nguyên tiền tố `/api/v1` qua proxy Vite lúc dev và preview. Khi phát hành, host cần phục vụ bản build tĩnh và chuyển `/api/` tới API hiện có. [React Router 7 HashRouter](https://reactrouter.com/7.18.7/api/declarative-routers/HashRouter) · [Proxy khi phát triển](https://vite.dev/config/server-options#server-proxy) · [Proxy khi xem trước](https://vite.dev/config/preview-options#preview-proxy)
+- **Lý do** Email do backend tạo đã dùng `/#/reset-password?token=…`. Flutter cũng dùng phần fragment cho liên kết bài học. Origin riêng trong môi trường kiểm thử tránh đụng phiên, dữ liệu trình duyệt và service worker của Flutter. `APP_BASE_URL` ở backend kiểm thử trỏ đến origin bản React để thư mở đúng ứng dụng. [Tạo liên kết mật khẩu](../../backend/src/jobs/send-email.ts) · [Các route Flutter](../../client/lib/router_paths.dart) · [Proxy hiện có](../../client/nginx-app.conf)
+- **Phương án đã cân nhắc** `BrowserRouter` cần xử lý fragment cũ cùng quy tắc phục vụ đường dẫn ở host. Sửa link do backend phát ra ảnh hưởng frontend Flutter và các link đã gửi.
+
+## R3. Phiên và quyền riêng tư của dữ liệu học
+
+- **Quyết định** Dùng access token và refresh token do API cấp. Giữ token trong bộ nhớ và `sessionStorage` của tab để khôi phục được phiên sau tải lại. Khóa lưu trữ riêng của React, lưu riêng ngôn ngữ giao diện và dữ liệu xếp lớp công khai cần chuyển trong cùng tab. Xác minh bằng `GET /me` khi khởi động. Chỉ cho một refresh đang chạy trong mỗi phiên và phát lại tối đa một lần khi API từ chối access token. Khi đổi tài khoản hoặc đăng xuất, xóa state và vô hiệu mọi phản hồi từ phiên cũ, kể cả phản hồi vẫn đến sau khi hủy request. Khi trang được khôi phục từ lịch sử, kiểm tra phiên trước khi hiển thị dữ liệu học. [Hợp đồng phiên](contracts/rest-api.md) · [API xác thực](../../backend/src/api/auth.ts) · [Header no-store hiện có](../../backend/src/api/middleware/security-headers.ts)
+- **Lý do** Backend đã hỗ trợ luân chuyển refresh token và quyền dựa trên bearer. Chỉ giữ dữ liệu cá nhân trong bộ nhớ theo phiên, sử dụng yêu cầu riêng tư `no-store` và phục vụ bản phát hành cùng nguồn với CSP có sẵn làm mốc. Phân biệt mật khẩu hiện tại sai ở biểu mẫu với phiên bị API từ chối.
+- **Phương án đã cân nhắc** Lưu cặp token qua nhiều lần đóng trình duyệt như Flutter kéo dài thời gian lưu trên thiết bị dùng chung. Chuyển sang cookie HttpOnly cần đổi phương thức cấp phiên hoặc thêm máy chủ trung gian và nằm ngoài hợp đồng hiện có.
+
+## R4. Nguồn dữ liệu học và đối chiếu kết quả
+
+- **Quyết định** Lấy DTO theo OpenAPI hiện có và kiểm tra các điểm giao tiếp với handler, dịch vụ và test backend hiện hành. Dùng TypeScript để định kiểu phần hợp đồng cần cho hai câu chuyện. Backend tính lộ trình, chấm bài có tài khoản, lập lịch ôn và tổng hợp tiến độ. Frontend chấm bài mẫu bằng đáp án công khai và chuyển câu trả lời xếp lớp gốc để backend chấm lại nếu khách tiếp tục sau đăng ký. [OpenAPI hiện có](../001-phase1-mvp/contracts/openapi.yaml) · [Chấm bài dùng thử](../../client/lib/domain/trial_grading.dart) · [Dịch vụ phiên học](../../backend/src/services/lesson-session.ts)
+- **Lý do** Cả hai frontend cùng sử dụng dữ liệu và quy tắc nghiệp vụ đang chạy. Đối chiếu lịch sử qua trạng thái Hôm nay, lộ trình và tóm tắt phiên đã lưu khi mở lại. Dùng `/progress` cho số liệu tổng hợp mà backend đang trả. Kết quả bài học và lượt ôn được nghiệm thu theo các bề mặt đó.
+- **Phương án đã cân nhắc** Sinh SDK cho toàn bộ API thêm công cụ và mã của nhiều module ngoài phạm vi. Tạo kho lịch sử mới hoặc triển khai lại Learning Engine tăng dữ liệu trùng và mở rộng hợp đồng phía server.
+
+## R5. Phần PWA của đợt này
+
+- **Quyết định** Đưa `manifest.webmanifest` và icon ứng dụng cùng nguồn vào bản build. Liên kết manifest từ HTML, khai báo định danh, tên, `start_url`, `scope`, màu, chế độ hiển thị và icon 192/512. Tự động xác minh manifest và tài nguyên icon được phục vụ. [W3C Web Application Manifest](https://www.w3.org/TR/appmanifest/)
+- **Lý do** PWA vẫn là ràng buộc stack. Manifest cung cấp cấu hình ứng dụng web cơ sở. Phạm vi của hai câu chuyện là truy cập trực tuyến. Luồng cài đặt, service worker, tải để học ngoại tuyến và xử lý cập nhật bản cài thuộc đợt khác.
+- **Phương án đã cân nhắc** Đưa plugin service worker và precache vào đợt này sẽ thêm vòng đời cập nhật và quy tắc lưu đệm phải nghiệm thu, trong khi các luồng đó đã được đưa ra ngoài phạm vi.
+
+## R6. Nghiệm thu tự động và dữ liệu kiểm thử
+
+- **Quyết định** Dùng Playwright Chromium với hai nhóm ca. Nhóm tích hợp chạy bản build React với Fastify và PostgreSQL 16 riêng để kiểm chứng đăng ký, đăng nhập qua link, khôi phục, tiến độ và ôn tập. Nhóm cô lập dùng fixture phản hồi cho lỗi tải, phiên hết hạn, phản hồi đến muộn và đổi tài khoản. Luồng reset lấy email theo địa chỉ test qua Mailpit REST bằng polling có giới hạn. Duy trì nhóm test engine/backend sẵn có làm đối chiếu các hồ sơ học đại diện. [Playwright webServer](https://playwright.dev/docs/test-webserver) · [Playwright API mocking](https://playwright.dev/docs/mock) · [Mailpit API](https://mailpit.axllent.org/docs/api-v1/) · [Dữ liệu hồ sơ kiểm thử](../../backend/tests/fixtures/learner-profiles)
+- **Lý do** Dữ liệu thật qua API cho thấy kết quả còn tồn tại qua lần tải lại. Fixture xác định giúp tái hiện lỗi và phản hồi chậm mà không phụ thuộc thời gian mạng. Ca ôn tạo trước một lịch đến hạn và phiên học đang dở cho tài khoản thử. Ngày học dùng múi giờ cố định và hồ sơ riêng trước khi phát sinh kế hoạch Hôm nay. Các kỳ vọng nghiệp vụ đối chiếu với test backend hiện hành. [Luồng bài học](../../backend/tests/integration/us2-lesson.test.ts) · [Luồng ôn tập](../../backend/tests/integration/us3-review.test.ts) · [Tiến độ](../../backend/tests/integration/us4-progress.test.ts)
+- **Phương án đã cân nhắc** Chạy toàn bộ bằng mock thiếu bằng chứng ghi dữ liệu và xử lý email thực tế. Chạy mọi lỗi qua API thật khó tạo đúng thứ tự phản hồi hoặc thời điểm hết phiên. Kiểm thử thủ công và đánh giá trên nhiều thiết bị nằm ngoài nghiệm thu.
