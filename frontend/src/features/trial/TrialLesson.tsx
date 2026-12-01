@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { http } from '../../api/http';
+import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
 import { RequestState } from '../../ui/RequestState';
+import { PracticeLayout, PracticeProgress } from '../../ui/PracticeLayout';
 import { messages, type Language } from '../../ui/messages';
 
 type Exercise = {
@@ -72,32 +74,41 @@ function Question({
     answer = ex.answerKey.acceptedAnswers[0];
   }
   return (
-    <>
-      <fieldset disabled={correct !== undefined}>
+    <form
+      className="exercise-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready && correct === undefined) {
+          grade(check);
+          void prepareAnswerSound()(check);
+        }
+      }}
+    >
+      <fieldset className="exercise-fields" disabled={correct !== undefined}>
         <legend>{ex.prompt}</legend>
         {ex.type === 'multiple_choice' &&
           ex.payload.choices.map((s, i) => (
-            <label key={i}>
+            <label className="exercise-choice" key={i}>
               <input type="radio" name="choice" checked={index === i} onChange={() => select(i)} />
               {s}
             </label>
           ))}
         {ex.type === 'fill_blank' && (
-          <label>
+          <label className="exercise-input">
             {ex.payload.hint ?? m.answer}
             <input value={input} onChange={(e) => fill(e.target.value)} />
           </label>
         )}
         {ex.type === 'matching' &&
           ex.payload.left.map((left, i) => (
-            <label key={i}>
+            <label className="exercise-input" key={i}>
               {left}
               <select
                 aria-label={left}
                 value={pairs[i] ?? ''}
                 onChange={(e) => match({ ...pairs, [i]: e.target.value })}
               >
-                <option value="">—</option>
+                <option value="">{m.choose}</option>
                 {ex.payload.right.map((r, j) => (
                   <option key={j}>{r}</option>
                 ))}
@@ -106,21 +117,31 @@ function Question({
           ))}
       </fieldset>
       {correct === undefined ? (
-        <button data-testid="check" disabled={!ready} onClick={() => grade(check)}>
-          {m.check}
-        </button>
+        <div className="exercise-actions">
+          <button className="button-primary" data-testid="check" disabled={!ready}>
+            {m.check}
+          </button>
+        </div>
       ) : (
         <>
-          <p role="status">
+          <p className="exercise-feedback" data-correct={correct} role="status">
             {correct ? ex.feedbackCorrect : ex.feedbackIncorrect}
             {!correct && ' · ' + answer}
           </p>
-          <button data-testid="next" onClick={() => next(correct)}>
-            {m.next}
-          </button>
+          <div className="exercise-actions">
+            <button
+              className="button-primary"
+              type="button"
+              data-testid="next"
+              ref={(button) => button?.focus()}
+              onClick={() => next(correct)}
+            >
+              {m.next}
+            </button>
+          </div>
         </>
       )}
-    </>
+    </form>
   );
 }
 function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
@@ -152,38 +173,50 @@ function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
     });
   }
   return (
-    <>
-      <h2>{unit.title}</h2>
-      {step === -1 ? (
-        <>
-          {unit.items.map((i) => (
-            <p key={i.id}>
-              <b lang="ja">{i.japanese}</b> {i.reading} · {i.meaning}
-            </p>
-          ))}
-          <button data-testid="start" onClick={() => setStep(0)}>
+    <article className="lesson-screen">
+      <h2 className="lesson-title">{unit.title}</h2>
+      <PracticeLayout
+        lang={lang}
+        stage={unit.id + ':' + step}
+        title={step === unit.exercises.length ? m.unitDone : m.exerciseTitle}
+        reference={
+          unit.items.length > 0 && (
+            <ul className="study-list">
+              {unit.items.map((i) => (
+                <li key={i.id}>
+                  <b lang="ja">{i.japanese}</b> {i.reading} · {i.meaning}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      >
+        <PracticeProgress
+          label={m.answered}
+          value={Math.max(0, step)}
+          total={unit.exercises.length}
+        />
+        {step === -1 ? (
+          <button className="button-primary" data-testid="start" onClick={() => setStep(0)}>
             {m.start}
           </button>
-        </>
-      ) : step === unit.exercises.length ? (
-        <>
-          <p>{m.unitDone}</p>
-          <button data-testid="next-unit" onClick={advance}>
+        ) : step === unit.exercises.length ? (
+          <button className="button-primary" data-testid="next-unit" onClick={advance}>
             {m.next}
           </button>
-        </>
-      ) : (
-        <Question
-          key={unit.exercises[step].id}
-          ex={unit.exercises[step]}
-          lang={lang}
-          next={(correct) => {
-            if (correct) setScore(score + 1);
-            setStep(step + 1);
-          }}
-        />
-      )}
-    </>
+        ) : (
+          <Question
+            key={unit.exercises[step].id}
+            ex={unit.exercises[step]}
+            lang={lang}
+            next={(correct) => {
+              if (correct) setScore(score + 1);
+              setStep(step + 1);
+            }}
+          />
+        )}
+      </PracticeLayout>
+    </article>
   );
 }
 
@@ -237,9 +270,13 @@ export function TrialLesson({ lang }: { lang: Language }) {
           {state.score} / {state.total}
         </p>
       )}
-      <nav>
-        <Link to="/trial/lesson">{m.lesson}</Link>
-        <Link to="/trial/placement">{m.placementTitle}</Link>
+      <nav className="entry-actions">
+        <Link className="button-primary" to="/trial/lesson">
+          {m.lesson}
+        </Link>
+        <Link className="button-secondary" to="/trial/placement">
+          {m.placementTitle}
+        </Link>
         {accountLinks}
       </nav>
       <nav>

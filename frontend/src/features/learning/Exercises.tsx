@@ -18,7 +18,12 @@ export interface SnapshotItem {
   meaning: string;
   explanation?: string;
   examples?: { ja: string; reading: string | null; translation: string }[];
-  kanji?: { onReadings: string[]; kunReadings: string[]; strokeCount: number; components?: string };
+  kanji?: {
+    onReadings: string[];
+    kunReadings: string[];
+    strokeCount: number;
+    components?: string;
+  };
 }
 
 export function ExerciseForm({
@@ -42,19 +47,19 @@ export function ExerciseForm({
     else submit(String(data.get('answer')));
   }
   return (
-    <form onSubmit={send}>
-      <fieldset disabled={disabled}>
+    <form className="exercise-form" onSubmit={send}>
+      <fieldset className="exercise-fields" disabled={disabled}>
         <legend>{exercise.prompt}</legend>
         {exercise.type === 'multiple_choice' &&
           exercise.payload.choices.map((choice, i) => (
-            <label key={i}>
+            <label className="exercise-choice" key={i}>
               <input type="radio" name="choice" value={i} required />
               {choice}
             </label>
           ))}
         {exercise.type === 'matching' &&
           exercise.payload.left.map((left, i) => (
-            <label key={i}>
+            <label className="exercise-input" key={i}>
               {left}
               <select name={'pair-' + i} data-testid="match-choice" defaultValue="" required>
                 <option value="" disabled>
@@ -70,14 +75,18 @@ export function ExerciseForm({
           ))}
         {exercise.type === 'fill_blank' && (
           <>
-            {exercise.payload.hint && <p>{exercise.payload.hint}</p>}
-            <label>
+            {exercise.payload.hint && <p className="exercise-hint">{exercise.payload.hint}</p>}
+            <label className="exercise-input">
               {m.answer}
               <input data-testid="fill-answer" name="answer" required />
             </label>
           </>
         )}
-        <button data-testid="send-answer">{m.check}</button>
+        <div className="exercise-actions">
+          <button className="button-primary" data-testid="send-answer">
+            {m.check}
+          </button>
+        </div>
       </fieldset>
     </form>
   );
@@ -85,7 +94,12 @@ export function ExerciseForm({
 
 interface LookupResult {
   words: { term: string; reading: string | null; meaning: string }[];
-  kanji: { char: string; meaning: string; onReadings: string[]; kunReadings: string[] }[];
+  kanji: {
+    char: string;
+    meaning: string;
+    onReadings: string[];
+    kunReadings: string[];
+  }[];
 }
 export function SnapshotContent({ items, lang }: { items: SnapshotItem[]; lang: Language }) {
   const { request } = useSession();

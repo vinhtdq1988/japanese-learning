@@ -192,22 +192,24 @@ export function AppRoutes() {
   if (screen)
     return (
       <main key={current}>
-        <h1>{m[titles[path]]}</h1>
         {active && protectedRoute && (
-          <nav>
+          <nav className="app-nav" aria-label={m.studyNavigation}>
             {(['/today', '/path', '/progress', '/profile'] as const)
-              .filter(
-                (link) =>
-                  link !== path &&
-                  (session.me?.learningSource === 'personal' || link === '/profile'),
-              )
+              .filter((link) => session.me?.learningSource === 'personal' || link === '/profile')
               .map((link) => (
-                <Link key={link} to={link}>
+                <Link key={link} to={link} aria-current={link === path ? 'page' : undefined}>
                   {m[titles[link]]}
                 </Link>
               ))}
           </nav>
         )}
+        <h1
+          className={
+            path === '/lesson' || path === '/trial/lesson' ? 'lesson-page-heading' : undefined
+          }
+        >
+          {m[titles[path]]}
+        </h1>
         {screen}
       </main>
     );
@@ -215,11 +217,15 @@ export function AppRoutes() {
   return (
     <main>
       <h1>{m[titles[path]]}</h1>
-      <nav>
+      <nav className="entry-actions">
         {links
           .filter((link) => link !== path)
           .map((link) => (
-            <Link key={link} to={withFrom(link, fromPaths.has(link) ? from : null)}>
+            <Link
+              key={link}
+              className={link === '/trial' ? 'button-primary' : 'button-secondary'}
+              to={withFrom(link, fromPaths.has(link) ? from : null)}
+            >
               {m[titles[link]]}
             </Link>
           ))}
