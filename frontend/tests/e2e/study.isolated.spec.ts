@@ -64,6 +64,61 @@ test('@us2 retries loading and distinguishes an empty day from exhausted extra c
   await expect(page.getByRole('alert')).toContainText('No more units');
 });
 
+test('keeps the question in view and lets mobile learners open the lesson reference', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.route('**/api/v1/sessions', (route) =>
+    route.fulfill({
+      json: {
+        id,
+        kind: 'new_unit',
+        status: 'in_progress',
+        title: 'Daily vocabulary',
+        items: Array.from({ length: 20 }, (_, i) => ({
+          id: String(i),
+          kind: 'vocabulary',
+          japanese: '日本語',
+          meaning: `Reference term ${i + 1}`,
+        })),
+        answered: [],
+        exercises: [
+          {
+            id,
+            type: 'multiple_choice',
+            prompt: 'Choose a word',
+            payload: { choices: ['First', 'Second'] },
+          },
+        ],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/#/lesson?item=' + id);
+  const check = page.getByTestId('send-answer');
+  const reference = page.getByRole('complementary', { name: 'Lesson reference' });
+  const toggle = reference.getByRole('button', { name: 'Lesson reference' });
+  const term = reference.getByText('Reference term 1', { exact: false }).first();
+  await expect(check).toBeInViewport();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(term).toBeHidden();
+  const answer = page.getByRole('radio', { name: 'First' });
+  await answer.check();
+  await toggle.click();
+  await expect(term).toBeVisible();
+  await expect(answer).toBeChecked();
+  await toggle.click();
+  await expect(term).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(toggle).toBeHidden();
+  await expect(term).toBeInViewport();
+  await expect(check).toBeInViewport();
+  const exerciseBox = await check.boundingBox();
+  const referenceBox = await reference.boundingBox();
+  expect(exerciseBox!.x + exerciseBox!.width).toBeLessThan(referenceBox!.x);
+});
+
 test('@us2 keeps the event ID after a lost response and uses a new ID for corrections', async ({
   page,
 }) => {

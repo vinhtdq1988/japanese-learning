@@ -5,6 +5,7 @@ import { ApiError } from '../../api/http';
 import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
 import { RequestState } from '../../ui/RequestState';
+import { PracticeLayout, PracticeProgress } from '../../ui/PracticeLayout';
 import { messages, type Language } from '../../ui/messages';
 import {
   ExerciseForm,
@@ -111,7 +112,10 @@ function OpenSession({
     () => new Set(session.answered.map((a) => a.exerciseId)),
   );
   const [queued, setQueued] = useState<AnswerEvent>();
-  const [feedback, setFeedback] = useState<{ event: AnswerEvent; result: AnswerResult }>();
+  const [feedback, setFeedback] = useState<{
+    event: AnswerEvent;
+    result: AnswerResult;
+  }>();
   const [correction, setCorrection] = useState<Exercise>();
   const [summary, setSummary] = useState(saved);
   const exercise =
@@ -136,11 +140,16 @@ function OpenSession({
   const feedbackExercise = session.exercises.find((e) => e.id === feedback?.event.exerciseId);
   const celebrations = saved ? undefined : summary?.celebrations;
   return (
-    <article data-testid="session" data-id={session.id} data-kind={session.kind}>
-      <h2>{session.title}</h2>
+    <article
+      className="lesson-screen"
+      data-testid="session"
+      data-id={session.id}
+      data-kind={session.kind}
+    >
+      <h2 className="lesson-title">{session.title}</h2>
       {summary ? (
         <>
-          <section data-testid="session-summary">
+          <section className="practice-card" data-testid="session-summary">
             <SummaryView summary={summary} lang={lang} />
           </section>
           {celebrations && me?.profile.visualEffectsEnabled !== false && (
@@ -155,36 +164,61 @@ function OpenSession({
           )}
         </>
       ) : (
-        <>
-          <SnapshotContent items={session.items} lang={lang} />
-          <p data-testid="answered-count">
-            {confirmed.size} / {session.exercises.length}
-          </p>
+        <PracticeLayout
+          lang={lang}
+          stage={feedback ? 'feedback' : (exercise?.id ?? 'complete')}
+          title={
+            exercise || feedback
+              ? m.exerciseTitle
+              : session.exercises.length
+                ? m.lessonReady
+                : m.exerciseTitle
+          }
+          reference={<SnapshotContent items={session.items} lang={lang} />}
+        >
+          <PracticeProgress
+            label={m.answered}
+            value={confirmed.size}
+            total={session.exercises.length}
+          >
+            <span data-testid="answered-count">
+              {confirmed.size} / {session.exercises.length}
+            </span>
+          </PracticeProgress>
           {feedback ? (
-            <section aria-live="polite">
-              <p>
-                {feedback.result.isCorrect ? m.correct : m.incorrect} · {feedback.result.feedback}
-              </p>
-              {correctAnswer !== undefined && (
+            <>
+              <div
+                className="exercise-feedback"
+                data-correct={feedback.result.isCorrect}
+                role="status"
+              >
                 <p>
-                  {m.correctAnswer} ·{' '}
-                  {typeof correctAnswer === 'number' && feedbackExercise?.type === 'multiple_choice'
-                    ? (feedbackExercise.payload.choices[correctAnswer] ?? correctAnswer)
-                    : Array.isArray(correctAnswer)
-                      ? correctAnswer.map((pair) => pair.join(' → ')).join(' · ')
-                      : correctAnswer}
+                  <strong>{feedback.result.isCorrect ? m.correct : m.incorrect}</strong>
                 </p>
-              )}
-              {feedback.result.nextReviewDate && (
-                <p>
-                  {m.nextReview} ·{' '}
-                  <time data-testid="next-review">{feedback.result.nextReviewDate}</time>
-                </p>
-              )}
-              {feedback.result.duplicate && <p data-testid="answer-duplicate">{m.duplicate}</p>}
-              <div className="study-actions">
+                <p>{feedback.result.feedback}</p>
+                {correctAnswer !== undefined && (
+                  <p>
+                    {m.correctAnswer} ·{' '}
+                    {typeof correctAnswer === 'number' &&
+                    feedbackExercise?.type === 'multiple_choice'
+                      ? (feedbackExercise.payload.choices[correctAnswer] ?? correctAnswer)
+                      : Array.isArray(correctAnswer)
+                        ? correctAnswer.map((pair) => pair.join(' → ')).join(' · ')
+                        : correctAnswer}
+                  </p>
+                )}
+                {feedback.result.nextReviewDate && (
+                  <p>
+                    {m.nextReview} ·{' '}
+                    <time data-testid="next-review">{feedback.result.nextReviewDate}</time>
+                  </p>
+                )}
+                {feedback.result.duplicate && <p data-testid="answer-duplicate">{m.duplicate}</p>}
+              </div>
+              <div className="exercise-actions">
                 {!feedback.result.isCorrect && feedbackExercise && (
                   <button
+                    className="button-secondary"
                     data-testid="correct-answer"
                     onClick={() => {
                       setCorrection(feedbackExercise);
@@ -195,6 +229,7 @@ function OpenSession({
                   </button>
                 )}
                 <button
+                  className="button-primary"
                   data-testid="next-exercise"
                   onClick={() => {
                     setFeedback(undefined);
@@ -204,7 +239,7 @@ function OpenSession({
                   {m.next}
                 </button>
               </div>
-            </section>
+            </>
           ) : exercise ? (
             <>
               <ExerciseForm
@@ -222,19 +257,27 @@ function OpenSession({
                 }
               />
               {queued && !mutation.busy && (
-                <button data-testid="retry-answer" onClick={() => send(queued)}>
+                <button
+                  className="button-secondary"
+                  data-testid="retry-answer"
+                  onClick={() => send(queued)}
+                >
                   {m.actionRetry}
                 </button>
               )}
             </>
           ) : (
             <button
+              className="button-primary"
               data-testid="complete-session"
               disabled={mutation.busy}
               onClick={() =>
                 void mutation.run(async (signal) => {
                   setSummary(
-                    await request<Summary>(endpoint + '/complete', { method: 'POST', signal }),
+                    await request<Summary>(endpoint + '/complete', {
+                      method: 'POST',
+                      signal,
+                    }),
                   );
                 })
               }
@@ -244,7 +287,7 @@ function OpenSession({
           )}
           {mutation.busy && <RequestState language={lang} state="submitting" />}
           {mutation.error && <p role="alert">{mutation.error}</p>}
-        </>
+        </PracticeLayout>
       )}
     </article>
   );

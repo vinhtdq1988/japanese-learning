@@ -61,6 +61,7 @@ export function Today({ lang }: { lang: Language }) {
     >
       {(plan) => (
         <section
+          className="day-plan"
           data-testid="today"
           data-id={plan.id}
           data-date={plan.localDate}
@@ -85,11 +86,16 @@ export function Today({ lang }: { lang: Language }) {
           <ol className="study-list">
             {plan.items.map((item) => (
               <li key={item.id} data-testid="plan-item" data-id={item.id} data-status={item.status}>
-                <Link to={'/lesson?item=' + item.id}>{item.title}</Link>
-                <p>
-                  {item.type === 'review_batch' ? m.review + ' · ' : ''}
-                  {item.estMinutes} {m.minutes} · {m[item.status]}
-                </p>
+                <Link className="plan-item-link" to={'/lesson?item=' + item.id}>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p>
+                      {item.type === 'review_batch' ? m.review + ' · ' : ''}
+                      {item.estMinutes} {m.minutes} · {m[item.status]}
+                    </p>
+                  </div>
+                  <span className="button-primary">{m.openLesson}</span>
+                </Link>
               </li>
             ))}
           </ol>
@@ -99,11 +105,15 @@ export function Today({ lang }: { lang: Language }) {
             </section>
           )}
           <button
+            className="button-secondary"
             data-testid="extra"
             disabled={extra.busy}
             onClick={() =>
               void extra.run(async (signal) => {
-                const item = await request<PlanItem>('/today/extra', { method: 'POST', signal });
+                const item = await request<PlanItem>('/today/extra', {
+                  method: 'POST',
+                  signal,
+                });
                 navigate('/lesson?item=' + item.id);
               })
             }

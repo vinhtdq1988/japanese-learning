@@ -1,23 +1,35 @@
 @import 'tailwindcss';
 
+:root {
+  --ink: #173635;
+  --muted: #4e6864;
+  --accent: #14605b;
+  --accent-hover: #0e4c48;
+  --accent-soft: #e6f2ed;
+  --surface: #fff;
+  --line: #d4e0db;
+}
 body {
   font-family: 'Inter', system-ui, sans-serif;
-  color: #193c41;
-  background: #faf9f5;
+  color: var(--ink);
+  background: radial-gradient(ellipse at top left, #e8f2eb, #f7f8f3 42rem);
+  min-height: 100vh;
 }
 main {
-  max-width: 48rem;
-  margin: 8vh auto;
-  padding: 1.5rem;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 2rem;
-  font-weight: 650;
-  margin-bottom: 1rem;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.15;
+  margin-block-end: 1.25rem;
 }
 a,
 button {
-  color: #14605b;
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -25,6 +37,28 @@ nav {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
+}
+.app-nav {
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  margin-block-end: clamp(1.25rem, 3vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+}
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.35rem clamp(0.55rem, 2vw, 1rem);
+  border-radius: 0.625rem;
+  text-decoration: none;
+  font-weight: 650;
+}
+.app-nav a:hover,
+.app-nav a[aria-current='page'] {
+  background: var(--accent-soft);
 }
 main > *,
 form,
@@ -45,6 +79,8 @@ label {
 }
 input:not([type='radio'], [type='checkbox']),
 select {
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid #688785;
   border-radius: 0.35rem;
   background: white;
@@ -53,6 +89,241 @@ select {
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+:where(a, button, input, select, summary):focus-visible,
+.practice-card h3:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+.button-primary,
+.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.625rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+.button-primary {
+  color: white;
+  background: var(--accent);
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.button-secondary {
+  color: var(--accent);
+  background: var(--surface);
+}
+.button-secondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.entry-actions {
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 1.25rem;
+}
+.day-plan {
+  max-width: 54rem;
+}
+.day-plan > .study-list > li {
+  padding: 0;
+}
+.plan-item-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border-radius: inherit;
+  color: var(--ink);
+  text-decoration: none;
+}
+.plan-item-link:hover {
+  background: #f1f8f4;
+}
+.plan-item-link p {
+  color: var(--muted);
+  margin-block-start: 0.25rem;
+}
+.lesson-page-heading {
+  margin-block-end: 0.4rem;
+  color: var(--accent);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.lesson-title {
+  margin-block-end: clamp(1rem, 2.5vw, 1.5rem);
+  font-size: clamp(1.55rem, 3vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.2;
+}
+.practice-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+.practice-card,
+.practice-reference {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.practice-card {
+  border-top: 0.25rem solid var(--accent);
+  box-shadow: 0 0.5rem 1.5rem #1736350d;
+  scroll-margin-top: 1rem;
+}
+.practice-card h3,
+.reference-heading {
+  margin-block-end: 0.85rem;
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.practice-progress {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-end: 1.25rem;
+}
+.practice-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.practice-progress progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--accent);
+}
+.reference-heading {
+  display: none;
+}
+.reference-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  text-align: start;
+  text-decoration: none;
+  font-weight: 700;
+}
+.reference-toggle::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.25rem;
+  border-inline-end: 2px solid;
+  border-block-end: 2px solid;
+  transform: rotate(45deg);
+}
+.reference-toggle[aria-expanded='true']::after {
+  transform: rotate(225deg);
+}
+.reference-content[data-open='false'] {
+  display: none;
+}
+.reference-content summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 0.625rem;
+}
+.exercise-form,
+.exercise-fields {
+  min-width: 0;
+  margin: 0;
+}
+.exercise-fields legend {
+  margin-block-end: 0.5rem;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+}
+.exercise-choice {
+  min-height: 2.875rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #889e97;
+  border-radius: 0.625rem;
+  cursor: pointer;
+}
+.exercise-choice:hover,
+.exercise-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.exercise-choice input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+.exercise-input {
+  display: grid;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.exercise-input input,
+.exercise-input select {
+  width: 100%;
+  min-height: 2.75rem;
+}
+.exercise-hint {
+  color: var(--muted);
+}
+.exercise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-block-start: 1.25rem;
+}
+.exercise-feedback {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: 1rem;
+  padding: 0.875rem 1rem;
+  border-inline-start: 0.25rem solid #97641d;
+  border-radius: 0.5rem;
+  background: #fff3db;
+}
+.exercise-feedback[data-correct='true'] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (min-width: 52rem) {
+  .practice-layout.has-reference {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1.5rem;
+  }
+  .reference-heading,
+  .reference-content[data-open='false'] {
+    display: block;
+  }
+  .reference-toggle {
+    display: none;
+  }
+  .exercise-input:has(select) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+@media (max-width: 35rem) {
+  .exercise-actions > button,
+  .practice-card > .button-primary {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 .study-list {
   display: grid;
