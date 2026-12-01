@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../../app/SessionProvider';
 import { ApiError } from '../../api/http';
+import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
 import { RequestState } from '../../ui/RequestState';
 import { messages, type Language } from '../../ui/messages';
@@ -118,6 +119,7 @@ function OpenSession({
 
   function send(event: AnswerEvent) {
     void mutation.run(async (signal) => {
+      const playSound = me?.profile.soundEnabled !== false ? prepareAnswerSound() : undefined;
       setQueued(event);
       const result = await request<AnswerResult>(endpoint + '/answers', {
         method: 'POST',
@@ -127,6 +129,7 @@ function OpenSession({
       setQueued(undefined);
       setFeedback({ event, result });
       if (!event.isRetry) setConfirmed((previous) => new Set(previous).add(event.exerciseId));
+      if (!result.duplicate) void playSound?.(result.isCorrect, signal);
     });
   }
   const correctAnswer = feedback?.result.correctAnswer;

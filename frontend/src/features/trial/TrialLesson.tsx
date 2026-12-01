@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { http } from '../../api/http';
+import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
 import { RequestState } from '../../ui/RequestState';
 import { messages, type Language } from '../../ui/messages';
@@ -106,7 +107,14 @@ function Question({
           ))}
       </fieldset>
       {correct === undefined ? (
-        <button data-testid="check" disabled={!ready} onClick={() => grade(check)}>
+        <button
+          data-testid="check"
+          disabled={!ready}
+          onClick={() => {
+            grade(check);
+            void prepareAnswerSound()(check);
+          }}
+        >
           {m.check}
         </button>
       ) : (
