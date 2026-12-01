@@ -241,13 +241,18 @@ describe('snapshot nội dung (R12, FR-020)', () => {
 });
 
 describe('học thêm (US2.5)', () => {
-  it('không ghi đè kế hoạch mặc định; hoàn thành phiên extra không đổi kế hoạch ngày', async () => {
+  it('hoàn thành bài học thêm cập nhật lộ trình và tiến độ, giữ nguyên kế hoạch ngày', async () => {
     const learner = await onboardedLearner(api, ctx);
     const plan = await getToday(api, learner);
     for (const item of plan.items) await finishPlanItem(api, ctx, learner, item.id);
 
     const before = await getToday(api, learner);
     expect(before.status).toBe('completed');
+    const auth = { token: learner.token };
+    const pathBefore = await api.get('/path', auth);
+    const progressBefore = await api.get('/progress', auth);
+    expect(pathBefore.status).toBe(200);
+    expect(progressBefore.status).toBe(200);
 
     const extra = await api.post('/today/extra', { token: learner.token });
     expect(extra.status).toBe(200);
@@ -277,6 +282,20 @@ describe('học thêm (US2.5)', () => {
       [learner.userId, extra.body.id],
     );
     expect(progress.status).toBe('completed');
+
+    const pathAfter = await api.get('/path?status=completed', auth);
+    expect(pathAfter.status).toBe(200);
+    expect(pathAfter.body.items).toContainEqual(
+      expect.objectContaining({ unitId: extra.body.id, status: 'completed' }),
+    );
+    expect(pathAfter.body.completedUnits).toBe(pathBefore.body.completedUnits + 1);
+
+    const progressAfter = await api.get('/progress', auth);
+    expect(progressAfter.status).toBe(200);
+    expect(progressAfter.body.lessonsCompleted).toBe(progressBefore.body.lessonsCompleted + 1);
+    expect(progressAfter.body.goal.completionRatio).toBeGreaterThan(
+      progressBefore.body.goal.completionRatio,
+    );
 
     // Kế hoạch mặc định của ngày không đổi (số mục, tổng ước lượng, thứ tự).
     const after = await getToday(api, learner);

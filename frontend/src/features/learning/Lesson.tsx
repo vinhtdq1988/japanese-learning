@@ -151,6 +151,9 @@ function OpenSession({
         <>
           <section className="practice-card" data-testid="session-summary">
             <SummaryView summary={summary} lang={lang} />
+            <Link className="button-primary" to="/today">
+              {m.backToToday}
+            </Link>
           </section>
           {celebrations && me?.profile.visualEffectsEnabled !== false && (
             <section className="study-celebration" data-testid="celebration" role="status">

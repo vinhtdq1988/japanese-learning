@@ -175,6 +175,16 @@ test('@us2 keeps the event ID after a lost response and uses a new ID for correc
       json: { correct: 0, total: 1, minutesSpent: 2, dayCompleted: true, celebrations },
     });
   });
+  await page.route('**/api/v1/today', (route) =>
+    route.fulfill({
+      json: {
+        localDate: '2026-12-01',
+        budgetMinutes: 10,
+        estimatedMinutes: 2,
+        items: [{ id, type: 'review_batch', title: 'Due vocabulary', estMinutes: 2, status: 'completed' }],
+      },
+    }),
+  );
   await page.goto('/#/lesson?item=' + id);
   await page.getByRole('radio', { name: 'Wrong' }).check();
   await page.getByTestId('send-answer').click();
@@ -193,11 +203,17 @@ test('@us2 keeps the event ID after a lost response and uses a new ID for correc
   await page.getByTestId('next-exercise').click();
   await page.getByTestId('complete-session').click();
   await expect(page.getByRole('alert')).toContainText('Session incomplete');
+  const backToToday = page.getByRole('link', { name: 'Back to Today' });
+  await expect(backToToday).toHaveCount(0);
   await page.getByTestId('complete-session').click();
   await expect(page.getByTestId('celebration')).toBeVisible();
+  await expect(backToToday).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('session-summary')).toContainText('0 / 1');
   await expect(page.getByTestId('celebration')).toHaveCount(0);
+  await backToToday.click();
+  await expect(page).toHaveURL(/#\/today$/);
+  await expect(page.getByTestId('plan-item')).toHaveAttribute('data-status', 'completed');
 });
 
 test('@us2 confirms the session after a wrong form password and keeps the form', async ({
