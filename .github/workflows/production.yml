@@ -55,7 +55,9 @@ jobs:
           APP_BASE_URL="$PRODUCTION_HTTP_ORIGIN" DEPLOY_REVISION="$GITHUB_SHA" docker compose --profile app \
             -f docker-compose.yml -f docker-compose.production.yml -f docker-compose.production.http.yml \
             config --format json | jq -e '
-              .services.web | (.ports | length == 1 and .[0].target == 80) and (.volumes // [] | length == 0)
+              .services.web |
+              (.ports | length == 1 and .[0].target == 80 and .[0].published == "80") and
+              (.volumes // [] | length == 0)
             '
 
           production_env=$(bash scripts/create-production-env.sh)
@@ -69,11 +71,10 @@ jobs:
             git archive --format=tar.gz "$GITHUB_SHA"
           } | bash scripts/deploy-production.sh "$GITHUB_SHA"
 
-          status=$(curl --silent --show-error --retry 5 --retry-all-errors --max-time 5 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HTTP_ORIGIN/")
-          if [[ "$status" != 200 ]]; then
-            echo "Expected HTTP 200 from $PRODUCTION_HTTP_ORIGIN/, got $status." >&2
-            exit 1
-          fi
+          homepage=$(curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 "$PRODUCTION_HTTP_ORIGIN/")
+          grep -Fq 'href="/manifest.webmanifest"' <<< "$homepage"
+          curl --fail --silent --show-error "$PRODUCTION_HTTP_ORIGIN/manifest.webmanifest" |
+            jq -e '.display == "standalone" and ([.icons[].sizes] | sort) == ["192x192", "512x512"]'
           curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 \
             "$PRODUCTION_HTTP_ORIGIN/api/v1/trial/content" | jq -e '
               (.units | map(.kind) | sort) == ["grammar", "vocabulary"] and

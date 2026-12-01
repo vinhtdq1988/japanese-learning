@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  color: #193c41;
+  background: #faf9f5;
+}
+main {
+  max-width: 48rem;
+  margin: 8vh auto;
+  padding: 1.5rem;
+}
+h1 {
+  font-size: 2rem;
+  font-weight: 650;
+  margin-bottom: 1rem;
+}
+a,
+button {
+  color: #14605b;
+  text-decoration: underline;
+  cursor: pointer;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+main > *,
+form,
+fieldset,
+article,
+section {
+  margin-block-end: 1rem;
+}
+h2,
+legend {
+  font-weight: 600;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 0.65rem;
+}
+input:not([type='radio'], [type='checkbox']),
+select {
+  border: 1px solid #688785;
+  border-radius: 0.35rem;
+  background: white;
+  padding: 0.35rem 0.6rem;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.study-list {
+  display: grid;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+.study-list > li {
+  border: 1px solid #d4e0db;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.75rem 1rem;
+}
+.study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem;
+}
+.study-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+}
+.study-stats dt {
+  font-weight: 600;
+}
+.study-celebration {
+  border-inline-start: 0.25rem solid #14605b;
+  background: #e9f4ee;
+  padding: 0.75rem 1rem;
+  animation: celebration-in 240ms ease-out;
+}
+@keyframes celebration-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-celebration {
+    animation: none;
+  }
+}

@@ -1,6 +1,8 @@
 services:
   web:
     build:
+      context: .
+      dockerfile: frontend/Dockerfile
       target: http
     ports: !override ["80:80"]
     volumes: !reset []

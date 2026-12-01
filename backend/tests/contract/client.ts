@@ -112,7 +112,10 @@ export async function registerUser(
   overrides: Record<string, unknown> = {},
 ): Promise<RegisteredUser> {
   counter += 1;
-  const email = `learner${counter}-${Date.now()}@example.com`;
+  const email =
+    typeof overrides.email === 'string'
+      ? overrides.email
+      : `learner${counter}-${Date.now()}@example.com`;
   const password = 'Matkhau-Tot-123';
   const { status, body } = await client.post('/auth/register', {
     body: { email, password, displayName: `Người học ${counter}`, ...overrides },
