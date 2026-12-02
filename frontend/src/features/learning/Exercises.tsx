@@ -39,6 +39,7 @@ export function ExerciseForm({
   submit: (answer: Answer) => void;
 }) {
   const m = messages[lang];
+  const hint = exercise.type === 'fill_blank' ? exercise.payload.hint : undefined;
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -76,7 +77,7 @@ export function ExerciseForm({
           ))}
         {exercise.type === 'fill_blank' && (
           <>
-            {exercise.payload.hint && <p className="exercise-hint">{exercise.payload.hint}</p>}
+            {hint && !/^\s*よみ\s*[:：]/u.test(hint) && <p className="exercise-hint">{hint}</p>}
             <label className="exercise-input">
               {m.answer}
               <input data-testid="fill-answer" name="answer" required />
