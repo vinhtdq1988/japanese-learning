@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const id = '02951c11-fb09-42ac-9fc4-60acf9edddfa';
 const tokens = { accessToken: 'a', refreshToken: 'refresh', expiresIn: 900 };
-async function signedIn(page: Page, source = 'personal') {
+async function signedIn(page: Page, source = 'personal', language = 'en') {
   await page.addInitScript(
     (value) => sessionStorage.setItem('jl.web.session', JSON.stringify(value)),
     tokens,
@@ -16,7 +16,7 @@ async function signedIn(page: Page, source = 'personal') {
         learningSource: source,
         profile: {
           displayName: 'Learner',
-          language: 'en',
+          language,
           timezone: 'UTC',
           onboardingState: 'completed',
         },
@@ -117,6 +117,60 @@ test('keeps the question in view and lets mobile learners open the lesson refere
   const exerciseBox = await check.boundingBox();
   const referenceBox = await reference.boundingBox();
   expect(exerciseBox!.x + exerciseBox!.width).toBeLessThan(referenceBox!.x);
+});
+
+test('shows reading furigana on demand and toggles the Vietnamese translation', async ({ page }) => {
+  await signedIn(page, 'personal', 'vi');
+  await page.route('**/api/v1/sessions', (route) => route.fulfill({
+    json: {
+      id,
+      kind: 'new_unit',
+      status: 'in_progress',
+      title: 'Bài đọc',
+      items: [
+        {
+          id: 'passage',
+          kind: 'reading',
+          japanese: '駅に行きます。\n明日も行きます。',
+          reading: 'えきにいきます。\nあしたもいきます。',
+          meaning: 'Tôi đi đến ga. Ngày mai tôi cũng đi.',
+        },
+        {
+          id: 'older-passage',
+          kind: 'reading',
+          japanese: '会議はここです。',
+          reading: null,
+          meaning: 'Cuộc họp diễn ra ở đây.',
+        },
+      ],
+      answered: [],
+      exercises: [{ id, type: 'multiple_choice', prompt: 'Chọn đáp án', payload: { choices: ['A', 'B'] } }],
+    },
+  }));
+  await page.route('**/api/v1/lookup?*', (route) => {
+    expect(new URL(route.request().url()).searchParams.get('terms')).toBe('会議');
+    return route.fulfill({ json: { words: [{ term: '会議', reading: 'かいぎ' }], kanji: [] } });
+  });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/#/lesson?item=' + id);
+  const reference = page.getByRole('complementary');
+  await reference.getByRole('button', { expanded: false }).click();
+  const passage = reference.getByRole('listitem').first();
+  const translation = passage.getByText('Tôi đi đến ga. Ngày mai tôi cũng đi.');
+  const reading = passage.getByText('えき', { exact: true });
+  await expect(passage).not.toContainText('えきにいきます。');
+  await expect(translation).toBeHidden();
+  await expect(reading).toBeHidden();
+  await passage.getByRole('button', { name: '駅', exact: true }).click();
+  await expect(reading).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(reading).toBeHidden();
+  await passage.getByRole('button', { name: 'Hiện bản dịch' }).click();
+  await expect(translation).toBeVisible();
+  await passage.getByRole('button', { name: 'Ẩn bản dịch' }).click();
+  await expect(translation).toBeHidden();
+  await reference.getByRole('button', { name: '会議', exact: true }).click();
+  await expect(reference.getByText('かいぎ', { exact: true })).toBeInViewport();
 });
 
 test('@us2 keeps the event ID after a lost response and uses a new ID for corrections', async ({

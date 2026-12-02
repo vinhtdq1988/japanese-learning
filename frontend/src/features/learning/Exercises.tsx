@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../../app/SessionProvider';
 import { RequestState } from '../../ui/RequestState';
 import { messages, type Language } from '../../ui/messages';
+import { ReadingPassage } from './ReadingPassage';
 import { useMutation } from './study';
 
 export type Answer = number | string | [string, string][];
@@ -92,7 +93,7 @@ export function ExerciseForm({
   );
 }
 
-interface LookupResult {
+export interface LookupResult {
   words: { term: string; reading: string | null; meaning: string }[];
   kanji: {
     char: string;
@@ -111,8 +112,14 @@ export function SnapshotContent({ items, lang }: { items: SnapshotItem[]; lang: 
       <ul className="study-list">
         {items.map((item) => (
           <li key={item.id}>
-            <b lang="ja">{item.japanese}</b> {item.reading} · {item.meaning}
-            {item.explanation && <p>{item.explanation}</p>}
+            {item.kind === 'reading' ? (
+              <ReadingPassage item={item} lang={lang} />
+            ) : (
+              <>
+                <b lang="ja">{item.japanese}</b> {item.reading} · {item.meaning}
+                {item.explanation && <p>{item.explanation}</p>}
+              </>
+            )}
             {item.kanji && (
               <p lang="ja">{[...item.kanji.onReadings, ...item.kanji.kunReadings].join(' · ')}</p>
             )}
