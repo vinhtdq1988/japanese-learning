@@ -32,6 +32,28 @@ export async function listPlanItems(db: DbExecutor, planId: string): Promise<Dai
     .orderBy(asc(dailyPlanItems.position));
 }
 
+export async function lockDailyPlan(
+  db: DbExecutor,
+  planId: string,
+): Promise<DailyPlanRow | undefined> {
+  const [plan] = await db.select().from(dailyPlans).where(eq(dailyPlans.id, planId)).for('update');
+  return plan;
+}
+
+export async function replacePendingPlanLessons(
+  db: DbExecutor,
+  planId: string,
+  removedIds: string[],
+  replacements: (typeof dailyPlanItems.$inferInsert)[],
+  estimatedMinutes: number,
+): Promise<void> {
+  await db
+    .delete(dailyPlanItems)
+    .where(and(eq(dailyPlanItems.planId, planId), inArray(dailyPlanItems.id, removedIds)));
+  await insertPlanItems(db, replacements);
+  await db.update(dailyPlans).set({ estimatedMinutes }).where(eq(dailyPlans.id, planId));
+}
+
 /**
  * Chèn kế hoạch nếu chưa có cho `(user_id, local_date)`. Trả null khi một yêu cầu đồng thời đã tạo
  * trước (người gọi đọc lại kế hoạch đã có).

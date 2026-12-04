@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { suggestAfterExhaustion } from '../../src/services/daily-plan.js';
+import { pickAcceleratedUnit, suggestAfterExhaustion } from '../../src/services/daily-plan.js';
+
+describe('pickAcceleratedUnit', () => {
+  const upcoming = [
+    { id: 'first', estMinutes: 8 },
+    { id: 'second', estMinutes: 5 },
+    { id: 'third', estMinutes: 4 },
+  ];
+
+  it('chọn bài được xếp hạng cao nhất vừa đúng thời gian còn lại', () => {
+    expect(pickAcceleratedUnit(upcoming, 20, 15 * 60)?.id).toBe('second');
+  });
+
+  it('không gợi ý tăng tốc khi đã dùng gần hết quỹ hoặc thiếu dữ liệu thời gian', () => {
+    expect(pickAcceleratedUnit(upcoming, 20, 16 * 60 + 1)).toBeUndefined();
+    expect(pickAcceleratedUnit(upcoming, 20, 0)).toBeUndefined();
+  });
+});
 
 describe('suggestAfterExhaustion (hết nội dung phù hợp khi học thêm)', () => {
   const skills = ['vocabulary', 'grammar'];

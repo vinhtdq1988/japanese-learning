@@ -5,8 +5,10 @@ import { findActiveMembershipByUser } from '../db/repositories/class-memberships
 import {
   findPlan,
   getUnitInfo,
+  lockDailyPlan,
   reviewPairsOf,
   type DailyPlanItemRow,
+  type DailyPlanRow,
 } from '../db/repositories/plans.js';
 import { getProfile, type ProfileRow } from '../db/repositories/profiles.js';
 import {
@@ -32,6 +34,7 @@ import {
   findSessionForPlanItem,
   getPlanItemForUser,
   getSession,
+  getUnitProgressStatus,
   insertSession,
   insertStudyInterval,
   insertStudyRecord,
@@ -228,7 +231,7 @@ export async function startSession(
 ): Promise<LessonSessionDto> {
   const profile = await requireProfile(deps, userId);
   const found = await getPlanItemForUser(deps.db, userId, planItemId);
-  if (found) return startPlanItemSession(deps, userId, profile, found.item, found.plan.localDate);
+  if (found) return startPlanItemSession(deps, userId, profile, found);
   return startExtraSession(deps, userId, profile, planItemId);
 }
 
@@ -236,16 +239,17 @@ async function startPlanItemSession(
   deps: ServiceDeps,
   userId: string,
   profile: ProfileRow,
-  item: DailyPlanItemRow,
-  planLocalDate: LocalDate,
+  found: { item: DailyPlanItemRow; plan: DailyPlanRow },
 ): Promise<LessonSessionDto> {
+  const { item, plan } = found;
   const planItemId = item.id;
   if (item.type === 'new_unit' && item.unitId) {
     await assertPracticeAllowed(deps, userId, await unitKindOf(deps, item.unitId));
   }
   return deps.db.transaction(async (tx) => {
-    // Hai cửa sổ cùng mở một mục: xếp hàng để chỉ tạo một phiên.
-    await lockKey(tx, `session:${planItemId}`);
+    await lockDailyPlan(tx, plan.id);
+    const current = await getPlanItemForUser(tx, userId, planItemId);
+    if (!current) throw unitUnavailable();
     const existing = await findSessionForPlanItem(tx, userId, planItemId);
     if (existing) {
       await advanceSessionActivity(tx, existing.id, deps.clock.now());
@@ -253,9 +257,13 @@ async function startPlanItemSession(
     }
 
     if (item.type === 'review_batch') {
-      return startReviewSession(tx, deps, userId, profile, item, planLocalDate);
+      return startReviewSession(tx, deps, userId, profile, item, plan.localDate);
     }
     if (!item.unitId) throw unitUnavailable();
+    if (current.item.status === 'pending') {
+      const progress = await getUnitProgressStatus(tx, userId, item.unitId);
+      if (progress === 'completed' || progress === 'mastered') throw unitUnavailable();
+    }
 
     const snapshot = await deps.contentCache.lessonSnapshot(item.unitId, profile.language);
     if (!snapshot || snapshot.exercises.length === 0) throw unitUnavailable();
@@ -678,15 +686,16 @@ export async function completeSession(
   sessionId: string,
 ): Promise<SessionSummaryDto> {
   // Phiên luyện đọc/viết dở dang bị chặn khi quỹ thời gian < 30 (phiên đã xong vẫn trả tóm tắt như cũ).
-  await assertPracticeSessionAllowed(
-    deps,
-    userId,
-    await requireSession(deps.db, userId, sessionId),
-  );
+  const existing = await requireSession(deps.db, userId, sessionId);
+  await assertPracticeSessionAllowed(deps, userId, existing);
   // Ngữ cảnh học dùng kết nối thường nên nạp trước giao dịch (chỉ khi còn mốc cần đến nó).
   const achievementContext = await prepareAchievementContext(deps, userId);
 
   return deps.db.transaction(async (tx) => {
+    const planItem = existing.planItemId
+      ? await getPlanItemForUser(tx, userId, existing.planItemId)
+      : undefined;
+    if (planItem) await lockDailyPlan(tx, planItem.plan.id);
     const session = await requireSession(tx, userId, sessionId, { forUpdate: true });
     if (session.status === 'completed') return summarizeSession(tx, deps, userId, session);
 

@@ -6,16 +6,25 @@ import {
   lastNewUnitPlanKinds,
   lastPracticeKind,
   listPlanItems,
+  lockDailyPlan,
   previousPlanKind,
+  replacePendingPlanLessons,
   reviewFacetsColumn,
+  type DailyPlanItemRow,
   type DailyPlanRow,
 } from '../db/repositories/plans.js';
-import { latestActiveDay, listPausePeriods } from '../db/repositories/progress.js';
+import { loadUnitProgress } from '../db/repositories/paths.js';
+import {
+  latestActiveDay,
+  listPausePeriods,
+  listUserIntervals,
+} from '../db/repositories/progress.js';
 import { listDueReviewItems } from '../db/repositories/review.js';
 import {
   countPrimaryResults,
   listPlanSessionIds,
   listSessionIntervals,
+  markPlanCompleted,
 } from '../db/repositories/sessions.js';
 import { unionDurationSeconds } from '../domain/intervals.js';
 import { isPracticeEligible } from '../domain/practice.js';
@@ -46,8 +55,7 @@ import {
 } from './learning-context.js';
 import { notOnboarded } from './path.js';
 
-// Dịch vụ kế hoạch ngày (T050, R7, FR-012): sinh lười khi mở lần đầu trong ngày địa phương, lưu lại
-// nên idempotent theo `(user_id, local_date)` và không đổi khi nội dung đổi trong ngày.
+// Kế hoạch được lưu theo ngày địa phương. Chỉ thay các bài chưa bắt đầu khi tiến độ xác nhận đã học.
 
 /** Mã thông báo gắn vào kế hoạch (`DailyPlan.notice`). */
 export const PLAN_NOTICES = {
@@ -70,6 +78,7 @@ export interface PlanItemDto {
   itemCount: number | null;
   /** Mức năng lực của KỸ NĂNG của đơn vị với `new_unit` (spec 007); null với `review_batch`. */
   competency: CompetencyLevel | null;
+  masterableUnitId?: string;
 }
 
 export interface DailyPlanDto {
@@ -92,6 +101,7 @@ export interface DailyPlanDto {
   encouragement?: EncouragementDto;
   /** Chỉ có khi ngày đã hoàn thành: kết quả tổng hợp của mọi phiên trong kế hoạch (US2.3). */
   summary?: SessionSummaryDto;
+  suggestedExtra?: { id: string; title: string; estMinutes: number };
 }
 
 /** Tóm tắt kết quả của các phiên thuộc một kế hoạch ngày: đúng/tổng (lượt chính) và thời gian học. */
@@ -143,6 +153,7 @@ async function toDto(
   language: Language,
   competency: Competency,
   kanjiNotice: KanjiNoticeDto | null = null,
+  canMarkMastered = false,
 ): Promise<DailyPlanDto> {
   const items = await listPlanItems(deps.db, plan.id);
   const units = await getUnitInfo(
@@ -169,6 +180,9 @@ async function toDto(
       estMinutes: i.estMinutes,
       status: i.status,
       itemCount: i.type === 'review_batch' ? (i.reviewItemIds?.length ?? 0) : null,
+      ...(canMarkMastered && i.status === 'pending' && i.unitId
+        ? { masterableUnitId: i.unitId }
+        : {}),
       competency:
         i.type === 'new_unit' && i.unitId && units.get(i.unitId)
           ? competency.skillLevel(units.get(i.unitId)!.kind)
@@ -282,8 +296,84 @@ async function generatePlan(
   });
 }
 
+async function refreshLearnedLessons(
+  deps: ServiceDeps,
+  plan: DailyPlanRow,
+  upcoming: readonly CatalogUnit[],
+): Promise<DailyPlanRow> {
+  const learnedUnits = async (db: Parameters<typeof loadUnitProgress>[0]) => {
+    const progress = await loadUnitProgress(db, plan.userId);
+    return new Set(
+      [...progress]
+        .filter(([, status]) => status === 'completed' || status === 'mastered')
+        .map(([unitId]) => unitId),
+    );
+  };
+  const isReplaceable = (item: DailyPlanItemRow, learned: ReadonlySet<string>) =>
+    item.status === 'pending' && item.unitId !== null && learned.has(item.unitId);
+  const [existingItems, existingLearned] = await Promise.all([
+    listPlanItems(deps.db, plan.id),
+    learnedUnits(deps.db),
+  ]);
+  if (!existingItems.some((item) => isReplaceable(item, existingLearned))) return plan;
+
+  return deps.db.transaction(async (tx) => {
+    const current = await lockDailyPlan(tx, plan.id);
+    if (!current || current.status !== 'open') return current ?? plan;
+    const items = await listPlanItems(tx, current.id);
+    const learned = await learnedUnits(tx);
+    const stale = items.filter((item) => isReplaceable(item, learned));
+    if (stale.length === 0) return current;
+    const kept = items.filter((item) => !isReplaceable(item, learned));
+    const plannedIds = new Set(kept.map((item) => item.unitId));
+    let estimatedMinutes = kept.reduce((sum, item) => sum + item.estMinutes, 0);
+    const candidates = upcoming.filter((unit) => !learned.has(unit.id));
+    const replacements = stale.flatMap((item) => {
+      const unit = candidates.find(
+        (candidate) =>
+          !plannedIds.has(candidate.id) &&
+          candidate.estMinutes + estimatedMinutes <= current.budgetMinutes,
+      );
+      if (!unit) return [];
+      plannedIds.add(unit.id);
+      estimatedMinutes += unit.estMinutes;
+      return [
+        {
+          planId: current.id,
+          type: 'new_unit' as const,
+          unitId: unit.id,
+          estMinutes: unit.estMinutes,
+          position: item.position,
+        },
+      ];
+    });
+    await replacePendingPlanLessons(
+      tx,
+      current.id,
+      stale.map((item) => item.id),
+      replacements,
+      estimatedMinutes,
+    );
+    const finished =
+      replacements.length === 0 &&
+      kept.length > 0 &&
+      kept.every((item) => item.status === 'completed');
+    if (finished) await markPlanCompleted(tx, current.id, deps.clock.now());
+    return { ...current, estimatedMinutes, status: finished ? 'completed' : current.status };
+  });
+}
+
+export function pickAcceleratedUnit<U extends { estMinutes: number }>(
+  upcoming: readonly U[],
+  budgetMinutes: number,
+  actualSeconds: number,
+): U | undefined {
+  if (actualSeconds <= 0) return undefined;
+  return upcoming.find((unit) => unit.estMinutes * 60 + actualSeconds <= budgetMinutes * 60);
+}
+
 /**
- * `GET /today`: kế hoạch của ngày địa phương hiện tại. Sinh một lần rồi lưu; gọi lại trả đúng bản đã lưu.
+ * `GET /today`: sinh kế hoạch cho ngày địa phương và cập nhật bài chưa bắt đầu đã được học.
  * 409 `PATH_PAUSED` khi lộ trình đang tạm dừng (không có kế hoạch, không có ngày bỏ lỡ).
  */
 export async function getTodayPlan(deps: ServiceDeps, userId: string): Promise<DailyPlanDto> {
@@ -298,26 +388,47 @@ export async function getTodayPlan(deps: ServiceDeps, userId: string): Promise<D
     await generatePlan(deps, userId, ctx, localDate);
     plan = await findPlan(deps.db, userId, localDate);
   }
-  const kanjiNotice = await kanjiNoticeFor(deps, userId, ctx);
+  if (!plan) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy kế hoạch hôm nay');
+  const upcoming = upcomingUnits(await rankForContext(deps, userId, ctx));
+  if (plan.status === 'open') plan = await refreshLearnedLessons(deps, plan, upcoming);
+  const kanjiNotice = profile.skills.includes('kanji')
+    ? computeKanjiNotice(
+        ctx.params,
+        profile.skills,
+        upcoming,
+        await deps.contentCache.activeUnits(),
+      )
+    : null;
   const competency = await loadCompetency(deps, userId, profile.skills);
-  const dto = await toDto(deps, plan!, profile.language, competency, kanjiNotice);
-  return { ...dto, encouragement: await buildEncouragement(deps, userId, ctx, dto) };
-}
-
-/** Tính `kanjiNotice` hiện tại (null nếu không chọn Kanji hoặc vẫn còn bài Kanji sắp tới). */
-async function kanjiNoticeFor(
-  deps: ServiceDeps,
-  userId: string,
-  ctx: LearningContext,
-): Promise<KanjiNoticeDto | null> {
-  if (!ctx.profile.skills.includes('kanji')) return null;
-  const ranked = await rankForContext(deps, userId, ctx);
-  return computeKanjiNotice(
-    ctx.params,
-    ctx.profile.skills,
-    upcomingUnits(ranked),
-    await deps.contentCache.activeUnits(),
+  const dto = await toDto(
+    deps,
+    plan,
+    profile.language,
+    competency,
+    kanjiNotice,
+    ctx.source === 'personal',
   );
+  const next =
+    plan.status === 'completed' && upcoming.length > 0
+      ? pickAcceleratedUnit(
+          upcoming,
+          plan.budgetMinutes,
+          unionDurationSeconds(await listUserIntervals(deps.db, userId, localDate)),
+        )
+      : undefined;
+  return {
+    ...dto,
+    ...(next
+      ? {
+          suggestedExtra: {
+            id: next.id,
+            title: localize(next.title, profile.language),
+            estMinutes: next.estMinutes,
+          },
+        }
+      : {}),
+    encouragement: await buildEncouragement(deps, userId, ctx, dto),
+  };
 }
 
 // --- Học thêm (T065, US2.5) ---
@@ -369,9 +480,18 @@ export async function getExtraUnit(deps: ServiceDeps, userId: string): Promise<P
       : [],
   );
 
-  const next = ranked.find(
+  const eligible = ranked.filter(
     (r) => (r.status === 'pending' || r.status === 'in_progress') && !planned.has(r.unit.id),
   );
+  const accelerated =
+    plan?.status === 'completed' && eligible.length > 0
+      ? pickAcceleratedUnit(
+          eligible.map((r) => r.unit),
+          plan.budgetMinutes,
+          unionDurationSeconds(await listUserIntervals(deps.db, userId, plan.localDate)),
+        )
+      : undefined;
+  const next = eligible.find((r) => r.unit.id === accelerated?.id) ?? eligible[0];
   if (!next) {
     // Người chưa đủ 30 phút không bao giờ được mời bật luyện đọc/viết qua gợi ý "thêm kỹ năng" (spec 007).
     const eligible = isPracticeEligible(profile.dailyMinutes);
