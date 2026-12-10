@@ -34,7 +34,7 @@ Hoàn tất bài học, gói ôn hoặc bài học thêm bằng một lần bấ
 | II. Cá nhân hóa | Phù hợp. Hôm nay nhận thứ tự, trạng thái và thời lượng từ Learning Engine. |
 | III. Quyền kiểm soát | Phù hợp. Giữ quyền chọn từng mục và điều chỉnh lộ trình. Học thêm chỉ bắt đầu theo lựa chọn. Phạm vi là học cá nhân. |
 | IV. Phương pháp học | Phù hợp. Giữ phản hồi, sửa câu sai, ôn tập, ghi nhận và xem tiến độ. |
-| V. Đa nền tảng, ưu tiên Web | Có xung đột với yêu cầu Flutter và mục Framework. Cho phép tiếp tục thiết kế theo phương án ngoại lệ riêng có biện minh trong bảng Theo dõi độ phức tạp. |
+| V. Đa nền tảng, ưu tiên Web | Có xung đột với yêu cầu Flutter và mục Framework. Theo D2, áp dụng giả định làm việc về chấp thuận ngoại lệ giới hạn ở luồng web 011. Biện minh nằm trong bảng Theo dõi độ phức tạp. |
 | VI. Kiến trúc tách biệt | Phù hợp. REST là ranh giới cho dữ liệu kế hoạch, nội dung và tiến độ. |
 
 **Cổng trước nghiên cứu** — Đủ cơ sở để lập thiết kế với phạm vi ngoại lệ được ghi trong kế hoạch này. 011 có biện minh riêng để đưa vào rà soát theo mục Quản trị.
@@ -50,7 +50,7 @@ Hoàn tất bài học, gói ôn hoặc bài học thêm bằng một lần bấ
 | V. Đa nền tảng, ưu tiên Web | Ngoại lệ React được biện minh riêng và giới hạn ở các luồng web 011. Giữ hợp đồng REST dùng chung. Chi tiết ở bảng Theo dõi độ phức tạp. |
 | VI. Kiến trúc tách biệt | Đạt. Dùng route/DTO hiện hành, tóm tắt và tiến độ do backend sở hữu; dữ liệu chuyển tiếp chỉ phục vụ hiển thị. Dùng lại các thành phần UI sẵn có. |
 
-**Cổng sau thiết kế** — I–IV và VI phù hợp. Xung đột V và Framework đã có biện minh theo Quản trị v1.2.0, đủ để đưa kế hoạch 011 vào rà soát ngoại lệ. Quyết định phê duyệt thuộc quy trình rà soát dự án.
+**Cổng sau thiết kế** — I–IV và VI phù hợp. Theo D2, kế hoạch áp dụng giả định chấp thuận ngoại lệ React giới hạn ở 011. Biện minh cho V và Framework đáp ứng điều kiện đưa hồ sơ vào rà soát theo Quản trị v1.2.0. Phê duyệt chính thức thuộc quy trình rà soát dự án.
 
 ## Cấu trúc dự án
 
@@ -63,9 +63,10 @@ specs/011-fix-frontend/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
-└── contracts/
-    ├── navigation.md
-    └── rest-api.md
+├── contracts/
+│   ├── navigation.md
+│   └── rest-api.md
+└── tasks.md              # Tài liệu Phase 2
 ```
 
 ### Mã nguồn từ gốc kho
@@ -73,6 +74,7 @@ specs/011-fix-frontend/
 ```text
 frontend/
 ├── src/
+│   ├── api/http.ts
 │   ├── app/
 │   │   ├── SessionProvider.tsx
 │   │   ├── routes.tsx
@@ -96,9 +98,12 @@ frontend/
     ├── study.real.spec.ts
     └── trial.real.spec.ts
 backend/
-├── src/api/                # Route và hợp đồng REST tham chiếu
-├── src/services/           # Kế hoạch và giao dịch hoàn tất tham chiếu
-└── tests/                  # Hồi quy Learning Engine và tiến độ
+├── src/
+│   ├── api/                # daily.ts, sessions.ts, trial.ts
+│   └── services/           # daily-plan.ts, lesson-session.ts
+└── tests/
+    ├── unit/               # Hồi quy Learning Engine
+    └── integration/        # Hồi quy tiến độ và hoàn tất đồng thời
 ```
 
 **Quyết định cấu trúc** — Giữ logic phiên xác thực và ba nhóm màn hình theo cấu trúc hiện có của `frontend/`. Backend cung cấp dữ liệu và bảo đảm lưu idempotent. Dùng lại layout và bộ thông điệp để tránh tạo hai đường hiển thị cho bài xác thực và bài thử.
@@ -107,9 +112,9 @@ backend/
 
 | Luồng | Thay đổi dự kiến |
 | --- | --- |
-| Hoàn tất, thử lại và mở lại (FR-003–005, FR-007, FR-009) | Dùng snapshot để nhận biết hết câu chính và cùng thao tác lưu ở cả hai vị trí. Trong `Lesson.tsx`, khóa **Hoàn tất** và **Sửa câu trả lời** xuyên suốt quá trình lưu và đồng bộ câu thiếu để giữ phản hồi cuối. Với `SESSION_INCOMPLETE`, tải lại snapshot, kiểm tra đúng phiên và chuyển đúng câu thiếu. Nếu lỗi và vẫn ở phản hồi sai cuối, giữ phản hồi và mở lại cả hai nút. Chỉ lần lưu thành công do bấm nút mới chuyển kết quả trong phạm vi phiên và `replace` tới Hôm nay. Dùng nhánh tóm tắt đã lưu ở route bài cho mục đã hoàn thành. |
-| Hôm nay và việc tiếp theo (FR-001–002, FR-006, FR-008–009) | Tách khối kết quả vừa chuyển khỏi vùng tải kế hoạch. Tính một mục ưu tiên duy nhất từ phản hồi mới và hiển thị hành động tại một vị trí chính. Áp dụng chung phân loại đang tải, còn việc, đã xong, trống, tạm dừng, chưa có kế hoạch và lỗi tải. Giữ danh sách, thao tác hiện có và nhóm học thêm phụ. |
-| Bố cục và bài thử (FR-010–014) | Đồng bộ cột nội dung và trạng thái với UI sẵn có. Đưa điều khiển tài liệu lên trước vùng trả lời ở màn hình hẹp, giữ hai cột ở 1280 px. Kiểm tra wrap, focus, phản hồi bằng chữ và vùng chạm. Trên bài thử, đi thẳng tới kết quả từ phản hồi cuối toàn lượt và tính cả câu cuối. |
+| Hoàn tất, thử lại và mở lại (FR-003–005, FR-007, FR-009) | Dùng snapshot để nhận biết hết câu chính và cùng thao tác lưu ở cả hai vị trí. Trong `Lesson.tsx`, khóa **Hoàn tất** và **Sửa câu trả lời** xuyên suốt quá trình lưu và đồng bộ câu thiếu để giữ phản hồi cuối. Với `SESSION_INCOMPLETE`, mở lại snapshot bằng ID mục trên route. Nếu snapshot khớp phiên và có câu thiếu, cập nhật tập ID đã trả lời rồi chuyển thẳng đến câu thiếu đầu tiên. Nếu đồng bộ thất bại hoặc chưa tìm được câu thiếu, giữ bước hiện tại và báo lỗi theo ngôn ngữ giao diện. Nếu vẫn ở phản hồi sai cuối, mở lại cả hai nút. Chỉ lần lưu thành công do bấm nút mới chuyển kết quả trong phạm vi phiên và `replace` tới Hôm nay. Dùng nhánh tóm tắt đã lưu ở route bài cho mục đã hoàn thành. |
+| Hôm nay và việc tiếp theo (FR-001–002, FR-006, FR-008–009) | Tách khối kết quả vừa chuyển khỏi vùng tải kế hoạch. Tính một mục ưu tiên duy nhất từ phản hồi mới và dùng chung quy tắc nhãn cho CTA và danh sách, đặt CTA tại một vị trí chính. Áp dụng chung phân loại đang tải, còn việc, đã xong, trống, tạm dừng, chưa có kế hoạch và lỗi tải. Dùng callback thử lại của `Load` cho 404 proxy thiếu mã nghiệp vụ. Lần thử lại chỉ tải kế hoạch và giữ kết quả bên ngoài vùng tải. Giữ danh sách, thao tác hiện có và nhóm học thêm phụ. |
+| Bố cục và bài thử (FR-010–014) | Đồng bộ cột nội dung và trạng thái với UI sẵn có. Đưa điều khiển tài liệu lên trước vùng trả lời ở màn hình hẹp, giữ hai cột ở 1280 px. Kiểm tra wrap, focus, phản hồi bằng chữ và vùng chạm. Trên bài thử, đi thẳng tới kết quả từ phản hồi cuối toàn lượt, tính điểm theo kết quả câu cuối và gửi tối đa một sự kiện hoàn thành mỗi lượt. |
 | Nghiệm thu (SC-001–006) | Cập nhật ba bộ e2e hiện có, kiểm tra nhãn và route ở `vi`/`en`. Dùng ca cô lập cho trạng thái, lỗi và thời điểm phản hồi; dùng ca API thật cho mở lại, ghi nhận một lần và bài thử với dữ liệu seed. |
 
 [Nghiên cứu Phase 0](research.md) · [Mô hình dữ liệu](data-model.md) · [Giao diện](contracts/navigation.md) · [REST](contracts/rest-api.md) · [Nghiệm thu](quickstart.md)
