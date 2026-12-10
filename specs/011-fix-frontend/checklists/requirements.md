@@ -20,9 +20,9 @@
 - [x] SC-001–SC-006 đo được bằng số lần bấm, trạng thái và đích hiển thị, kích thước, khả năng thao tác, số lần ghi nhận tiến độ hoặc số lần xuất hiện dữ liệu sai tài khoản. Các tiêu chí độc lập với công nghệ thực hiện.
 - [x] Kịch bản bao phủ luồng chính, học thêm, bài học thử, mở lại bài đã xong, nút Quay lại, tải lại và đổi tài khoản.
 - [x] Trường hợp biên bao gồm nhiều mục đang làm, lưu chậm, lỗi mạng, câu còn thiếu, lỗi tải kế hoạch sau khi đã lưu, kế hoạch trống hoặc tạm dừng và dữ liệu đến muộn khi đổi tài khoản.
-- [ ] Các phụ thuộc về kế hoạch, phiên, xác thực, tùy chọn và hợp đồng hiện có được nêu. Mục Assumptions ghi một giả định có lý do về thứ tự ưu tiên khi có nhiều mục đang làm. Chấp nhận: Quy tắc ưu tiên đã được ghi trong Clarifications và FR-001.
+- [x] Assumptions nêu các phụ thuộc về kế hoạch, phiên, xác thực, tùy chọn và hợp đồng hiện có. Clarifications và FR-001 quy định chọn mục đang làm đầu tiên theo thứ tự kế hoạch khi có nhiều mục đang làm.
 
 ## Tuân thủ và sẵn sàng
 
 - [x] Kịch bản nghiệm thu có thể dùng để kiểm chứng từng kết quả đo lường sau khi triển khai.
-- [x] `spec.md` phản ánh tình trạng rà soát ngoại lệ React theo Nguyên tắc V. [Kế hoạch 011](../plan.md) đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế và ghi biện minh riêng cho ngoại lệ giới hạn ở các luồng web của 011. D2 ghi nhận chấp thuận giới hạn này dưới dạng giả định làm việc. — Mục **Trạng thái** và **Điều kiện phê duyệt** trong đặc tả vẫn ghi cổng bị chặn vì chưa có kế hoạch, trong khi kế hoạch đã có biện minh và đủ điều kiện đưa vào rà soát.
+- [x] `spec.md` phản ánh tình trạng rà soát ngoại lệ React theo Nguyên tắc V. [Kế hoạch 011](../plan.md) đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế và ghi biện minh riêng cho ngoại lệ giới hạn ở các luồng web của 011. D2 ghi nhận chấp thuận giới hạn này dưới dạng giả định làm việc.
