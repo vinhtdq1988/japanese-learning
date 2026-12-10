@@ -4,7 +4,7 @@
 
 **Ngày tạo** 2026-12-10
 
-**Trạng thái** Bản nháp
+**Trạng thái** Bản nháp — đang bị chặn phê duyệt theo Nguyên tắc V và mục Quản trị của hiến pháp v1.2.0.
 
 **Đầu vào** [Brief chỉnh sửa frontend học tiếng Nhật](brief.md)
 
@@ -12,7 +12,7 @@
 
 **Phạm vi** Luồng Hôm nay → bài học, gói ôn tập hoặc bài học thêm → kết quả → hoạt động tiếp theo trên web, cùng bố cục và thao tác cuối của bài học thử dành cho khách. Việc thay đổi nội dung học, cách lập kế hoạch cá nhân, quỹ thời gian, quy tắc chấm điểm, quản lý lớp và ứng dụng di động cài đặt riêng nằm ngoài phạm vi.
 
-**Điều kiện về hiến pháp** Tính năng dùng kế hoạch cá nhân và tiến độ đã được xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Brief yêu cầu sửa client React hiện có trong `frontend/`, trong khi Nguyên tắc V và mục Framework của hiến pháp v1.2.0 yêu cầu Flutter cho mọi client. Biện minh trong kế hoạch 010 chỉ áp dụng cho 010. Theo mục Quản trị, 011 bị chặn phê duyệt cho đến khi xung đột được giải quyết hoặc mục Theo dõi độ phức tạp của kế hoạch 011 ghi biện minh riêng cho ngoại lệ. Biện minh phải giới hạn phạm vi React ở các luồng web của 011, nêu lý do tận dụng luồng và kiểm thử trình duyệt hiện có, đánh giá chi phí duy trì hai codebase client và chi phí chuyển các thay đổi sang Flutter khi cần, đồng thời giải thích vì sao phương án tuân thủ là triển khai các thay đổi trên Flutter có hoặc không phù hợp với mục tiêu của brief. Kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trước và sau thiết kế. [Brief](brief.md) · [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
+**Điều kiện về hiến pháp** Tính năng dùng kế hoạch cá nhân và tiến độ đã được xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Brief yêu cầu sửa client React hiện có trong `frontend/`, trong khi Nguyên tắc V và mục Framework của hiến pháp v1.2.0 yêu cầu Flutter cho mọi client. Biện minh trong kế hoạch 010 chỉ áp dụng cho 010. Tính năng 011 hiện chưa có `plan.md`. Theo mục Quản trị, chỉ được phê duyệt 011 khi xung đột đã được giải quyết hoặc `specs/011-fix-frontend/plan.md` đã ghi biện minh riêng cho ngoại lệ trong mục Theo dõi độ phức tạp. Biện minh phải giới hạn phạm vi React ở các luồng web của 011, nêu lý do tận dụng luồng và kiểm thử trình duyệt hiện có, đánh giá chi phí duy trì hai codebase client và chi phí chuyển các thay đổi sang Flutter khi cần, đồng thời giải thích vì sao chọn hoặc loại phương án triển khai trên Flutter dựa trên mục tiêu của brief. Kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trước và sau thiết kế. [Brief](brief.md) · [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
 
 ## Clarifications
 
