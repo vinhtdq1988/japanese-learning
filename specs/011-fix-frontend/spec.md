@@ -4,7 +4,7 @@
 
 **Ngày tạo** 2026-12-10
 
-**Trạng thái** Bản nháp — đang bị chặn phê duyệt theo Nguyên tắc V và mục Quản trị của hiến pháp v1.2.0.
+**Trạng thái** Bản nháp — kế hoạch đã có biện minh cho ngoại lệ React và đủ điều kiện đưa vào rà soát theo hiến pháp v1.2.0.
 
 **Đầu vào** [Brief chỉnh sửa frontend học tiếng Nhật](brief.md)
 
@@ -14,9 +14,9 @@
 
 **Điều kiện về hiến pháp** Tính năng dùng kế hoạch cá nhân và tiến độ đã được xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Brief yêu cầu sửa client React hiện có trong `frontend/`, trong khi Nguyên tắc V và mục Framework của hiến pháp v1.2.0 yêu cầu Flutter cho mọi client. Biện minh trong kế hoạch 010 chỉ áp dụng cho 010.
 
-**Hướng đề xuất** Ghi biện minh riêng cho ngoại lệ React trong mục Theo dõi độ phức tạp của `specs/011-fix-frontend/plan.md` để xem xét khả năng tận dụng luồng web và kiểm thử trình duyệt hiện có. Biện minh phải giới hạn ngoại lệ ở các luồng web thuộc phạm vi 011, nêu lợi ích của việc tái sử dụng, đánh giá chi phí duy trì hai codebase client và chi phí chuyển các thay đổi sang Flutter, đồng thời giải thích vì sao chọn hoặc loại phương án Flutter dựa trên mục tiêu của brief. Kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trước và sau thiết kế.
+**Hướng đề xuất** Dùng ngoại lệ React giới hạn ở các luồng web thuộc phạm vi 011. Mục Theo dõi độ phức tạp của `plan.md` đã nêu lợi ích của việc tái sử dụng luồng web và kiểm thử trình duyệt hiện có, chi phí duy trì hai codebase client và chi phí chuyển các thay đổi sang Flutter. Kế hoạch đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế. [Kế hoạch 011](plan.md)
 
-**Điều kiện phê duyệt** Hiện chưa có `plan.md` cho 011. Theo mục Quản trị, cổng phê duyệt vẫn bị chặn cho đến khi kế hoạch 011 ghi đầy đủ biện minh cho ngoại lệ React hoặc brief và đặc tả được đồng bộ sang phương án Flutter. [Brief](brief.md) · [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
+**Điều kiện phê duyệt** Theo D2, chấp thuận ngoại lệ React giới hạn ở 011 là giả định làm việc. Quyết định chính thức thuộc quy trình rà soát dự án theo mục Quản trị của hiến pháp v1.2.0. [Brief](brief.md) · [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch 011](plan.md)
 
 ## Clarifications
 
