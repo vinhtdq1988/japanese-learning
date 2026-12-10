@@ -25,4 +25,4 @@
 ## Tuân thủ và sẵn sàng
 
 - [x] Kịch bản nghiệm thu có thể dùng để kiểm chứng từng kết quả đo lường sau khi triển khai.
-- [ ] Ràng buộc về client của Nguyên tắc V đã được xử lý cho tính năng 011. Chấp nhận: Đặc tả đã ghi rõ xung đột và giới hạn của ngoại lệ 010. Kế hoạch 011 phải ghi cách xử lý hoặc biện minh theo quy trình quản trị trước khi phê duyệt.
+- [ ] Ràng buộc về client của Nguyên tắc V đã được xử lý cho tính năng 011. Chấp nhận: Đặc tả đã ghi biện minh riêng cho phạm vi React của 011. Còn phải ghi cách xử lý hoặc biện minh trong mục Theo dõi độ phức tạp của kế hoạch 011 trước khi phê duyệt.
