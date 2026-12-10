@@ -25,4 +25,4 @@
 ## Tuân thủ và sẵn sàng
 
 - [x] Kịch bản nghiệm thu có thể dùng để kiểm chứng từng kết quả đo lường sau khi triển khai.
-- [ ] `spec.md` phản ánh tình trạng rà soát ngoại lệ React theo Nguyên tắc V. [Kế hoạch 011](../plan.md) đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế và có biện minh riêng trong mục **Theo dõi độ phức tạp**, gồm giới hạn ngoại lệ ở các luồng web của 011, lợi ích tái sử dụng, chi phí duy trì hai client và chi phí chuyển sang Flutter. Kế hoạch đủ điều kiện đưa vào rà soát. D2 là giả định làm việc chấp thuận ngoại lệ trong phạm vi đó. Cần đồng bộ mục **Trạng thái** và **Điều kiện phê duyệt** của `spec.md` với bằng chứng trong kế hoạch và quyết định rà soát chính thức khi có.
+- [ ] `spec.md` phản ánh tình trạng rà soát ngoại lệ React theo Nguyên tắc V. [Kế hoạch 011](../plan.md) đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế và ghi biện minh riêng cho ngoại lệ giới hạn ở các luồng web của 011. D2 ghi nhận chấp thuận giới hạn này dưới dạng giả định làm việc. — Mục **Trạng thái** và **Điều kiện phê duyệt** trong đặc tả vẫn ghi cổng bị chặn vì chưa có kế hoạch, trong khi kế hoạch đã có biện minh và đủ điều kiện đưa vào rà soát.
