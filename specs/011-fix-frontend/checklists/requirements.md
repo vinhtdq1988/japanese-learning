@@ -25,4 +25,4 @@
 ## Tuân thủ và sẵn sàng
 
 - [x] Kịch bản nghiệm thu có thể dùng để kiểm chứng từng kết quả đo lường sau khi triển khai.
-- [ ] Xung đột với Nguyên tắc V đã được xử lý cho tính năng 011. Chấp nhận: Đặc tả đã ghi điều kiện phê duyệt. Kế hoạch 011 cần giải quyết xung đột hoặc ghi biện minh riêng cho ngoại lệ trước khi phê duyệt.
+- [ ] Xung đột với Nguyên tắc V đã được xử lý cho tính năng 011. Chấp nhận: Phê duyệt 011 bị chặn cho đến khi xung đột được giải quyết hoặc kế hoạch 011 ghi biện minh riêng trong mục Theo dõi độ phức tạp, gồm phạm vi React, lý do, chi phí và phương án Flutter đã cân nhắc.
