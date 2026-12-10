@@ -6,9 +6,10 @@
 | --- | --- | ---: | ---: | ---: |
 | [requirements.md](requirements.md) | Chất lượng đặc tả chung (checklist có sẵn) | 12 | 10 | 2 |
 | [learning-navigation.md](learning-navigation.md) | Luồng học và điều hướng | 14 | 13 | 1 |
+| [rest-account-session.md](rest-account-session.md) | Hợp đồng REST và ranh giới phiên tài khoản | 11 | 0 | 11 |
 
 ## Tóm tắt trạng thái
 
-- Toàn thư mục có 26 mục, gồm 23 mục đã đánh dấu và 3 mục chưa đánh dấu.
-- Theo [checklist-request.md](../checklist-request.md), đã có checklist cho 1 trong 3 lĩnh vực. Checklist theo lĩnh vực có 13 mục đã đánh dấu và 1 mục chưa đánh dấu.
-- Hai lĩnh vực còn lại theo thứ tự yêu cầu là **Hợp đồng REST và ranh giới phiên tài khoản** và **Khả năng tiếp cận, bố cục và ngôn ngữ**.
+- Toàn thư mục có 37 mục, gồm 23 mục đã đánh dấu và 14 mục chưa đánh dấu.
+- Theo [checklist-request.md](../checklist-request.md), đã có checklist cho 2 trong 3 lĩnh vực. Checklist theo lĩnh vực có 13 mục đã đánh dấu và 12 mục chưa đánh dấu.
+- Lĩnh vực còn lại là **Khả năng tiếp cận, bố cục và ngôn ngữ**.

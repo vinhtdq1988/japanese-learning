@@ -25,4 +25,4 @@
 ## Tuân thủ và sẵn sàng
 
 - [x] Kịch bản nghiệm thu có thể dùng để kiểm chứng từng kết quả đo lường sau khi triển khai.
-- [ ] Xung đột với Nguyên tắc V đã được xử lý cho tính năng 011. Chấp nhận: 011 chưa có `plan.md` và đang bị chặn phê duyệt. Chỉ phê duyệt sau khi giải quyết xung đột hoặc ghi biện minh riêng trong mục Theo dõi độ phức tạp của `plan.md`, gồm phạm vi React, lý do tận dụng luồng và kiểm thử hiện có, chi phí duy trì hai client và chuyển thay đổi sang Flutter, cùng lý do chọn hoặc loại phương án Flutter.
+- [ ] `spec.md` phản ánh tình trạng rà soát ngoại lệ React theo Nguyên tắc V. [Kế hoạch 011](../plan.md) đã đối chiếu Nguyên tắc I–VI trước và sau thiết kế và có biện minh riêng trong mục **Theo dõi độ phức tạp**, gồm giới hạn ngoại lệ ở các luồng web của 011, lợi ích tái sử dụng, chi phí duy trì hai client và chi phí chuyển sang Flutter. Kế hoạch đủ điều kiện đưa vào rà soát. D2 là giả định làm việc chấp thuận ngoại lệ trong phạm vi đó. Cần đồng bộ mục **Trạng thái** và **Điều kiện phê duyệt** của `spec.md` với bằng chứng trong kế hoạch và quyết định rà soát chính thức khi có.
