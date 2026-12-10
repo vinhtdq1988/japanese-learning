@@ -10,9 +10,11 @@
 
 ## Học mỗi ngày
 
-1. Vào **Hôm nay** và mở một bài trong kế hoạch. Mở lại bài đang dở từ đây để tiếp tục.
-2. Đọc nội dung, trả lời từng câu và xem phản hồi. Sau câu cuối, bấm nút hoàn tất bài để ghi nhận kết quả.
-3. Khi **Hôm nay** có mục **Ôn tập**, mở mục đó để ôn các nội dung đến hạn. Vào **Tiến độ** để xem số bài đã hoàn thành, thời gian học và kết quả ôn tập.
+1. Vào **Hôm nay**. Nút nổi bật mở mục đang làm đầu tiên hoặc mục chưa bắt đầu đầu tiên trong kế hoạch. Bạn có thể mở bất kỳ mục nào từ danh sách hoặc chủ động chọn **Học thêm**.
+2. Trả lời từng câu và đọc phản hồi. Trên màn hình hẹp, nút mở tài liệu nằm ngay dưới câu hỏi. Nếu trả lời sai, chọn **Sửa câu trả lời** để làm lại câu đó.
+3. Chọn **Hoàn tất** ngay từ phản hồi câu cuối. **Hôm nay** hiện kết quả đã lưu và tải kế hoạch mới. Nếu kế hoạch tải lỗi, chọn **Thử lại**.
+4. Khi ngày đã xong, chọn **Tiến độ**. Nếu kế hoạch trống, mở **Lộ trình**. Nếu lộ trình tạm dừng hoặc chưa có kế hoạch, mở **Điều chỉnh kế hoạch**.
+5. Sau khi tải lại **Hôm nay**, chọn **Xem kết quả** ở mục đã hoàn thành để mở lại kết quả của mục đó.
 
 ## Thay đổi lộ trình hoặc tài khoản
 

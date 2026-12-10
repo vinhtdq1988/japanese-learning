@@ -1,0 +1,44 @@
+flowchart TD
+  %% workflow: sdd-speckit-japanese-learning
+  subgraph s_specify__loop["specify_loop (loop, max 3; gate: file + file)"]
+    s_specify["specify<br/>agent: claude"]
+    s_specify -.->|"gate fail: lặp lại (max 3)"| s_specify
+  end
+  subgraph s_clarify__loop["clarify_loop (loop, max 5; gate: file + ai_review #40;codex#41; + human)"]
+    s_clarify["clarify<br/>agent: claude"]
+    s_clarify -.->|"gate fail: lặp lại (max 5)"| s_clarify
+  end
+  s_plan["plan<br/>agent: claude<br/>retry max 3"]
+  s_checklist__request(["checklist_request<br/>human: Tạo file checklist-request.md…"])
+  subgraph s_checklist__loop["checklist_loop (loop, max 3; gate: file + ai_review #40;codex#41;)"]
+    s_checklist__generate["checklist_generate<br/>agent: claude"]
+    s_checklist__tick["checklist_tick<br/>agent: codex"]
+    s_checklist__generate --> s_checklist__tick
+    s_checklist__tick -.->|"gate fail: lặp lại (max 3)"| s_checklist__generate
+  end
+  s_tasks["tasks<br/>agent: claude<br/>retry max 3"]
+  s_analyze["analyze<br/>agent: codex<br/>retry max 2"]
+  s_implement__go(["implement_go<br/>human: Xác nhận bắt đầu implement. M…"])
+  subgraph s_implement__loop["implement_loop (loop, max 3; gate: file + file + cmd: pnpm --dir backend ty… + cmd: pnpm --dir backend te…)"]
+    s_implement["implement<br/>agent: claude"]
+    s_converge["converge<br/>agent: codex"]
+    s_implement --> s_converge
+    s_converge -.->|"gate fail: lặp lại (max 3)"| s_implement
+  end
+  s_pr__verify(["pr_verify<br/>human: Mở PR từ nhánh làm việc vào p…"])
+  s_specify__loop -->|"file + file"| s_clarify__loop
+  s_clarify__loop -->|"file + ai_review #40;codex#41; + human"| s_plan
+  s_plan -->|"file + ai_review #40;codex#41;"| s_checklist__request
+  s_checklist__request --> s_checklist__loop
+  s_checklist__loop -->|"file + ai_review #40;codex#41;"| s_tasks
+  s_tasks -->|"file + ai_review #40;codex#41;"| s_analyze
+  s_analyze -->|"file + human"| s_implement__go
+  s_implement__go --> s_implement__loop
+  s_implement__loop -->|"file + file + cmd: pnpm --dir backend ty… + cmd: pnpm --dir backend te…"| s_pr__verify
+  classDef agent_claude fill:#dbeafe,stroke:#1d4ed8,color:#111827
+  classDef agent_codex fill:#ffedd5,stroke:#c2410c,color:#111827
+  classDef script fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef human fill:#fef9c3,stroke:#a16207,color:#111827
+  class s_specify,s_clarify,s_plan,s_checklist__generate,s_tasks,s_implement agent_claude
+  class s_checklist__request,s_implement__go,s_pr__verify human
+  class s_checklist__tick,s_analyze,s_converge agent_codex

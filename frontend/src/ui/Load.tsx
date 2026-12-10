@@ -15,7 +15,7 @@ export function Load<T>({
   children: (data: T) => ReactNode;
   lang: Language;
   back?: string;
-  renderError?: (error: Error) => ReactNode;
+  renderError?: (error: Error, retry: () => void) => ReactNode;
 }) {
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<{ data: T } | { error: Error }>();
@@ -33,7 +33,11 @@ export function Load<T>({
   }, [read, attempt]);
   if (!result) return <RequestState language={lang} state="loading" />;
   if ('error' in result) {
-    const fallback = renderError?.(result.error);
+    function retryRead() {
+      setResult(undefined);
+      retry((previous) => previous + 1);
+    }
+    const fallback = renderError?.(result.error, retryRead);
     if (fallback != null) return fallback;
     if (result.error instanceof ApiError && result.error.status === 404)
       return (
@@ -46,10 +50,7 @@ export function Load<T>({
       <RequestState
         language={lang}
         state="error"
-        retry={() => {
-          setResult(undefined);
-          retry(attempt + 1);
-        }}
+        retry={retryRead}
       />
     );
   }

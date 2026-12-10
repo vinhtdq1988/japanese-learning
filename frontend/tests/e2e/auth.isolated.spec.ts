@@ -111,7 +111,6 @@ test('@us1 results survive event failure', async ({ page }) => {
   await page.getByTestId('check').click();
   await expect(page.getByRole('status')).toContainText('Correct!');
   await page.getByTestId('next').click();
-  await page.getByTestId('next-unit').click();
   await expect(page).toHaveURL(/trial\/finished$/);
   await expect(page.getByText('1 / 1')).toBeVisible();
 });

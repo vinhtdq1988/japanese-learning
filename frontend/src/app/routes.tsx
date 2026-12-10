@@ -61,7 +61,7 @@ const withFrom = (path: Path, from: string | null) =>
   from ? path + '?from=' + encodeURIComponent(from) : path;
 
 export function AppRoutes() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, key } = useLocation();
   const session = useSession();
   const lang =
     session.me?.profile.language ??
@@ -191,7 +191,7 @@ export function AppRoutes() {
   else if (path === '/profile') screen = <Profile lang={lang} />;
   if (screen)
     return (
-      <main key={current}>
+      <main key={path === '/lesson' || path === '/today' ? key + current : current}>
         {active && protectedRoute && (
           <nav className="app-nav" aria-label={m.studyNavigation}>
             {(['/today', '/path', '/progress', '/profile'] as const)

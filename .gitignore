@@ -41,3 +41,7 @@ certs/
 frontend/test-results/
 frontend/playwright-report/
 /.pnpm-store/
+# state chạy của autoflow (mỗi lần chạy một thư mục)
+.autoflow/runs/
+# bản cài autoflow riêng của kit (autoflow install-local)
+.autoflow/.venv/
