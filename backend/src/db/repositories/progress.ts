@@ -33,7 +33,10 @@ export async function listUserIntervals(
     })
     .from(studyIntervals)
     .where(
-      and(eq(studyIntervals.userId, userId), localDate && eq(studyIntervals.localDate, localDate)),
+      and(
+        eq(studyIntervals.userId, userId),
+        localDate ? eq(studyIntervals.localDate, localDate) : undefined,
+      ),
     );
 }
 
