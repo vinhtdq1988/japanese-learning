@@ -1,6 +1,6 @@
 # Feature Specification: Cải thiện luồng học hằng ngày trên web
 
-**Nhánh tính năng** `autoflow/20261210-163628-011-fix-frontend`
+**Nhánh tính năng** `autoflow/20261210-170232-011-fix-frontend`
 
 **Ngày tạo** 2026-12-10
 
@@ -12,16 +12,14 @@
 
 **Phạm vi** Luồng Hôm nay → bài học, gói ôn tập hoặc bài học thêm → kết quả → hoạt động tiếp theo trên web, cùng bố cục và thao tác cuối của bài học thử dành cho khách. Việc thay đổi nội dung học, cách lập kế hoạch cá nhân, quỹ thời gian, quy tắc chấm điểm, quản lý lớp và ứng dụng di động cài đặt riêng nằm ngoài phạm vi.
 
-**Điều kiện về hiến pháp** Dùng kế hoạch cá nhân và tiến độ đã được hệ thống xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Việc sửa client React trong `frontend/` theo brief xung đột với yêu cầu dùng Flutter của Nguyên tắc V và mục Framework trong hiến pháp v1.2.0. Biện minh của 010 chỉ áp dụng cho hai câu chuyện của tính năng đó. Hiện chưa có `specs/011-fix-frontend/plan.md`, nên phương án React cho 011 chưa đủ điều kiện phê duyệt theo mục Quản trị. Kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trong mục Constitution Check trước và sau thiết kế. Để đủ điều kiện phê duyệt, kế hoạch phải xử lý xung đột với yêu cầu Flutter hoặc, nếu giữ React, ghi rõ phạm vi ngoại lệ của 011, lý do giữ React và chi phí của phương án Flutter trong mục Theo dõi độ phức tạp của chính kế hoạch 011. [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
+**Điều kiện về hiến pháp** Tính năng dùng kế hoạch cá nhân và tiến độ đã được xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Giao diện web được brief chỉ định có xung đột với ràng buộc về ứng dụng phía người dùng tại Nguyên tắc V của hiến pháp v1.2.0. Biện minh trong kế hoạch 010 được giới hạn ở tính năng 010. Trước khi phê duyệt 011, kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trước và sau thiết kế, đồng thời giải quyết xung đột hoặc ghi rõ phạm vi, lý do và chi phí của ngoại lệ cho 011 trong mục Theo dõi độ phức tạp. [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
 
-**Theo dõi độ phức tạp (biện minh đề xuất cho 011)** Giới hạn ngoại lệ React ở các chỉnh sửa trong `frontend/` cho luồng Hôm nay, bài học, gói ôn tập, bài học thêm, kết quả và hoạt động tiếp theo, cùng bố cục và thao tác cuối của bài học thử trên web Giai đoạn 1. Các luồng này đang vận hành trên React, nên sửa tại chỗ cho phép dùng lại điều hướng, hợp đồng REST và kiểm thử trình duyệt hiện có. Thực hiện các chỉnh sửa trên Flutter sẽ đáp ứng Nguyên tắc V nhưng cần chuyển các luồng web đó sang Flutter mới có thể đưa thay đổi đến người học đang dùng giao diện React. Phạm vi đề xuất chỉ áp dụng cho 011.
+## Làm rõ
 
-## Clarifications
+### Phiên ngày 2026-12-10
 
-### Session 2026-12-10
-
-- Q: Khi người học tải lại toàn bộ trang Hôm nay, khối kết quả vừa hoàn tất có còn hiển thị ở đầu trang không? → A: Ẩn sau tải lại.
-- Q: Hôm nay xử lý lộ trình tạm dừng hoặc chưa có kế hoạch thế nào khi yêu cầu tải kế hoạch báo lỗi? → A: Theo trạng thái nghiệp vụ.
+- Khi người học tải lại toàn bộ trang Hôm nay, khối kết quả vừa hoàn tất ở đầu trang sẽ ẩn.
+- Hôm nay hiển thị lộ trình tạm dừng và chưa có kế hoạch theo trạng thái tương ứng, với hành động điều chỉnh lộ trình.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -37,7 +35,7 @@ Người học đã đăng nhập đọc phản hồi câu cuối, có thể s�
 
 1. **Cho trước** câu cuối của bài học, gói ôn hoặc bài học thêm đã được xác nhận, **khi** hiển thị phản hồi, **thì** nút chính là **Hoàn tất** và phản hồi sai vẫn có **Sửa câu trả lời** ở mức phụ.
 2. **Cho trước** phiên đã trả lời đủ và người học quay lại khi phản hồi đã đóng, **khi** trang phiên mở, **thì** người học thấy ngay **Hoàn tất**.
-3. **Cho trước** người học chọn **Hoàn tất** và việc lưu thành công, **khi** Hôm nay mở, **thì** kết quả phiên nằm đầu trang, tiêu điểm bàn phím ở tiêu đề kết quả và nút Quay lại của trình duyệt bỏ qua bước gửi hoàn tất.
+3. **Cho trước** người học chọn **Hoàn tất** và việc lưu thành công, **khi** Hôm nay mở, **thì** tóm tắt phiên nằm đầu trang, thông báo thành tựu hiển thị theo tùy chọn hiệu ứng hiện có, tiêu điểm bàn phím ở tiêu đề kết quả và nút Quay lại của trình duyệt bỏ qua bước gửi hoàn tất.
 4. **Cho trước** Hôm nay đang hiển thị kết quả vừa lưu, **khi** nhận phản hồi tải kế hoạch, **thì** trang giữ kết quả và hiển thị hành động tương ứng với từng trường hợp.
    - Kế hoạch còn việc thì nút cạnh kết quả mở đúng mục ưu tiên bằng một lần bấm.
    - Kế hoạch đã xong thì trang hiện trạng thái hoàn thành và lối sang **Tiến độ**.
@@ -47,6 +45,7 @@ Người học đã đăng nhập đọc phản hồi câu cuối, có thể s�
 5. **Cho trước** việc lưu đang chờ, gặp lỗi hoặc báo thiếu câu, **khi** người học theo dõi hoặc thử lại, **thì** họ thấy trạng thái đang lưu với nút bị khóa, thấy lỗi và có thể thử lại khi lỗi lưu thông thường, hoặc được đưa về câu còn thiếu sau khi đồng bộ trạng thái phiên.
 6. **Cho trước** Hôm nay đang hiển thị kết quả vừa lưu, **khi** tải kế hoạch thất bại do lỗi mạng hoặc lỗi máy chủ, **thì** trang giữ kết quả, hiện thông báo lỗi và nút thử lại. Chọn thử lại chỉ tải lại kế hoạch.
 7. **Cho trước** một mục đã hoàn thành, **khi** người học mở mục từ Hôm nay hoặc bằng liên kết trực tiếp còn hiệu lực, **thì** tóm tắt đã lưu hiện tại trang bài. Khi người học tải lại toàn bộ trang Hôm nay, khối kết quả vừa hoàn tất biến mất, trang lấy kế hoạch mới và kết quả của mục vẫn mở lại được. Khi đăng xuất hoặc đổi tài khoản, kết quả vừa chuyển được xóa.
+8. **Cho trước** kết nối gián đoạn trong lúc hoàn tất, **khi** người học thử lại và nhận xác nhận đã lưu, **thì** phiên chỉ được tính một lần vào tiến độ, kể cả khi lần lưu trước đã thành công nhưng phản hồi chưa đến.
 
 ### User Story 2 - Nhận ra việc cần làm từ Hôm nay (Priority: P2)
 
@@ -72,7 +71,7 @@ Người học đọc được câu hỏi và đáp án dài trong khung, mở t
 
 **Kịch bản nghiệm thu**
 
-1. **Cho trước** bài có đoạn đọc tiếng Nhật và đáp án dài, **khi** xem ở 360, 390, 768 hoặc 1280 px, **thì** nội dung và cụm nút nằm trong khung, nội dung dài xuống dòng và trang không cuộn ngang.
+1. **Cho trước** Hôm nay, một bài có đoạn đọc tiếng Nhật và đáp án dài, cùng trang kết quả, **khi** mở từng màn hình ở 360, 390, 768 và 1280 px, **thì** lề, khoảng cách, kiểu nút và thông báo trạng thái nhất quán. Nội dung và cụm nút nằm trong khung, nội dung dài xuống dòng, trang không cuộn ngang và nút chính có vùng chạm ít nhất 44 × 44 px.
 2. **Cho trước** bài có tài liệu, **khi** mở trên màn hình hẹp, **thì** nút mở tài liệu xuất hiện cùng phần câu hỏi trước khối trả lời. Trên màn hình rộng, tài liệu và bài tập xuất hiện cạnh nhau.
 3. **Cho trước** người học chỉ dùng bàn phím, **khi** họ di chuyển qua bài để mở tài liệu, trả lời, sửa câu sai và hoàn tất, **thì** thứ tự Tab theo thứ tự đọc, tiêu điểm nhìn thấy rõ và phản hồi đúng hoặc sai có chữ.
 
@@ -89,11 +88,13 @@ Khách đọc phản hồi câu cuối và biết nút tiếp theo sẽ mở k�
 1. **Cho trước** khách đang xem phản hồi câu cuối, **khi** chọn **Xem kết quả**, **thì** trang kết quả bài học thử mở và hiển thị kết quả dành cho khách.
 2. **Cho trước** nội dung câu hỏi hoặc đáp án dài, **khi** khách đọc câu và phản hồi, **thì** bố cục giữ nội dung và cụm nút trong khung, với tiêu điểm bàn phím và phản hồi bằng chữ.
 
+Các kịch bản liên quan đến nhãn và thông báo mới được nghiệm thu tự động với cả tiếng Việt và tiếng Anh cho luồng học đã đăng nhập và bài học thử.
+
 ### Edge Cases
 
 - **Nhiều mục đang làm** Dùng mục đang làm đầu tiên theo thứ tự kế hoạch. Nếu kế hoạch mới đổi thứ tự hoặc trạng thái, xác định lại mục ưu tiên từ kế hoạch mới.
 - **Chậm hoặc thất bại khi lưu** Khóa nút hoàn tất trong lúc chờ. Khi chưa xác nhận lưu thành công, giữ bước hiện tại và phản hồi đang mở để người học thử lại.
-- **`SESSION_INCOMPLETE`** Cập nhật trạng thái phiên rồi chuyển tới câu còn thiếu đầu tiên nếu có. Nếu không tìm thấy câu còn thiếu hoặc không cập nhật được phiên, giữ bước hiện tại, hiển thị lỗi và cho thử lại.
+- **Phiên báo còn câu chưa trả lời** Cập nhật trạng thái phiên rồi chuyển tới câu còn thiếu đầu tiên nếu có. Nếu không tìm thấy câu còn thiếu hoặc không cập nhật được phiên, giữ bước hiện tại, hiển thị lỗi và cho thử lại.
 - **Kết quả đã lưu nhưng kế hoạch chưa sẵn sàng** Hiển thị kết quả ngay. Trong lúc tải kế hoạch mới hoặc khi tải lỗi, chưa đề xuất mục kế tiếp. Thử lại phần kế hoạch mà không ghi nhận phiên lần nữa.
 - **Tải lại toàn bộ trang Hôm nay sau khi lưu** Khối kết quả vừa hoàn tất biến mất kể cả khi kế hoạch đang tải hoặc lần tải kế hoạch trước gặp lỗi. Tóm tắt đã lưu vẫn mở lại được từ mục đã hoàn thành.
 - **Kế hoạch không còn mục để học** Phân biệt kế hoạch đã hoàn thành, kế hoạch trống và lộ trình tạm dừng. Khi ngày đã hoàn thành, người học có thể tự chọn mở Tiến độ.
@@ -106,16 +107,16 @@ Khách đọc phản hồi câu cuối và biết nút tiếp theo sẽ mở k�
 - **FR-001** — Hôm nay phải làm nổi bật một hành động mở mục chính khi kế hoạch còn việc. Ưu tiên mục đang làm đầu tiên, nếu không có thì chọn mục chưa bắt đầu đầu tiên, theo thứ tự kế hoạch được cung cấp. Mọi mục còn lại phải mở được từ danh sách.
 - **FR-002** — Hôm nay phải dùng nhãn **Tiếp tục** cho mục đang làm, **Bắt đầu bài học** cho bài chưa bắt đầu, **Bắt đầu ôn tập** cho gói ôn chưa bắt đầu và **Xem kết quả** cho mục đã hoàn thành. Học thêm phải nằm ở nhóm phụ và chỉ bắt đầu khi người học chọn.
 - **FR-003** — Bài học, gói ôn và bài học thêm phải giữ phản hồi sau khi câu cuối được xác nhận và đặt **Hoàn tất** làm nút chính ngay tại đó. Phản hồi sai phải giữ nút phụ **Sửa câu trả lời**. Phiên đã trả lời đủ và không có phản hồi mở phải hiển thị **Hoàn tất** trực tiếp.
-- **FR-004** — Mỗi lần chọn **Hoàn tất** phải gửi một yêu cầu ghi nhận. Trong lúc chờ xác nhận, hiển thị đang lưu và khóa nút hoàn tất. Mỗi phiên chỉ được tính một lần vào tiến độ, kể cả khi người học thử lại sau lỗi mạng.
+- **FR-004** — Mỗi lần chọn **Hoàn tất** phải bắt đầu đúng một lần ghi nhận phiên. Trong lúc chờ xác nhận, hiển thị đang lưu và khóa nút hoàn tất. Mỗi phiên chỉ được tính một lần vào tiến độ, kể cả khi người học thử lại sau lỗi mạng.
 - **FR-005** — Sau khi xác nhận lưu từ thao tác hoàn tất của người học, hệ thống phải tự mở Hôm nay, đặt tóm tắt phiên vừa xong ở đầu trang, chuyển tiêu điểm bàn phím đến tiêu đề kết quả và hiện thông báo thành tựu theo tùy chọn hiệu ứng hiện có. Nút Quay lại của trình duyệt phải bỏ qua bước gửi hoàn tất.
-- **FR-006** — Sau khi về Hôm nay, hệ thống phải tải kế hoạch mới và áp dụng FR-001 cho nút cạnh kết quả. Nếu kế hoạch có mục và mọi mục đều hoàn thành, trang phải hiện trạng thái hoàn thành ngày và lối sang **Tiến độ**. Với kế hoạch có danh sách trống, hiển thị lối sang **Lộ trình**. Lộ trình tạm dừng (`409 PATH_PAUSED`) và chưa có kế hoạch (`404 NOT_FOUND`) là các trạng thái nghiệp vụ của `GET /today`. Khi nhận một trong hai phản hồi này, trang phải giữ tóm tắt phiên vừa lưu, hiện thông báo tương ứng và lối sang trang điều chỉnh lộ trình.
-- **FR-007** — Khi ghi nhận phiên thất bại, hệ thống phải giữ màn hình hiện tại, báo lỗi và cho thử lại. Với `SESSION_INCOMPLETE`, hệ thống phải cập nhật trạng thái phiên và đưa người học tới câu còn thiếu đầu tiên nếu xác định được câu đó.
-- **FR-008** — Khi Hôm nay đang hiển thị tóm tắt phiên vừa lưu, trang chỉ hiện lỗi tải kế hoạch và cho thử lại riêng phần kế hoạch nếu yêu cầu tải thất bại mà không trả về một trong hai trạng thái nghiệp vụ ở FR-006, ví dụ lỗi mạng hoặc lỗi máy chủ. Trang phải giữ tóm tắt trong khi báo lỗi và khi thử lại. Chỉ hiển thị đề xuất mục kế tiếp khi đã tải được kế hoạch mới.
+- **FR-006** — Sau khi về Hôm nay, hệ thống phải tải kế hoạch mới và áp dụng FR-001 cho nút cạnh kết quả. Nếu kế hoạch có mục và mọi mục đều hoàn thành, trang phải hiện trạng thái hoàn thành ngày và lối sang **Tiến độ**. Nếu kế hoạch có danh sách trống, trang phải hiện trạng thái trống và lối sang **Lộ trình**. Nếu lộ trình tạm dừng hoặc chưa có kế hoạch, trang phải giữ tóm tắt phiên vừa lưu, hiện thông báo tương ứng và lối sang trang điều chỉnh lộ trình.
+- **FR-007** — Khi ghi nhận phiên thất bại, hệ thống phải giữ màn hình hiện tại, báo lỗi và cho thử lại. Khi việc ghi nhận báo còn câu chưa trả lời, hệ thống phải cập nhật trạng thái phiên và đưa người học tới câu còn thiếu đầu tiên nếu xác định được câu đó. Nếu vẫn chưa xác định được câu còn thiếu thì giữ màn hình hiện tại, báo lỗi và cho thử lại.
+- **FR-008** — Nếu Hôm nay gặp lỗi khi tải kế hoạch mới, trang phải giữ tóm tắt đã lưu, báo lỗi và cho thử tải lại riêng phần kế hoạch. Khi xác định được lộ trình tạm dừng hoặc chưa có kế hoạch, trang phải áp dụng FR-006 và ẩn thao tác thử tải lại. Đề xuất mục kế tiếp chỉ xuất hiện khi kế hoạch mới đã tải thành công.
 - **FR-009** — Khi mở mục đã hoàn thành từ Hôm nay hoặc bằng liên kết bài còn hiệu lực, hệ thống phải hiển thị tóm tắt phiên đã lưu tại trang bài. Khi người học tải lại toàn bộ trang Hôm nay, hệ thống phải ẩn khối kết quả vừa hoàn tất, lấy kế hoạch mới và cho phép mở lại tóm tắt từ mục đã hoàn thành. Đăng xuất hoặc đổi tài khoản phải xóa kết quả vừa chuyển và dữ liệu đến muộn của phiên tài khoản cũ phải bị bỏ qua.
 - **FR-010** — Hôm nay, bài học và kết quả phải dùng quy tắc nhất quán về lề nội dung, khoảng cách, kiểu nút và thông báo trạng thái. Trong bài học, tiêu đề, thanh tiến độ, câu hỏi, phản hồi và cụm nút phải canh cùng cột nội dung chính. Nút chính đặt sau phần nội dung mà nó tác động. Đoạn đọc, chữ Nhật, đáp án dài và cụm nút phải nằm trong khung ở 360, 390, 768 và 1280 px.
 - **FR-011** — Khi bài có tài liệu, bố cục ở 360 và 390 px phải đặt nút mở tài liệu trong khối câu hỏi, trước khối trả lời. Ở 1280 px, bài tập và tài liệu phải hiển thị thành hai cột. Ở 768 px, nội dung và thao tác mở tài liệu phải nằm trong khung.
 - **FR-012** — Nút chính phải có vùng chạm ít nhất 44 × 44 px. Người học phải dùng được bàn phím để mở tài liệu, trả lời, sửa câu sai và hoàn tất. Thứ tự Tab phải theo thứ tự đọc, phần tử nhận tiêu điểm phải có viền rõ và phản hồi đúng hoặc sai phải có chữ.
-- **FR-013** — Bài học thử phải áp dụng các quy tắc trình bày và thao tác tương ứng với nội dung có trên màn hình. Sau phản hồi câu cuối, nút chính **Xem kết quả** phải mở trang kết quả dành cho khách.
+- **FR-013** — Bài học thử phải giữ nội dung dài và cụm nút trong khung ở các độ rộng của FR-010, áp dụng vùng chạm, thứ tự Tab, viền tiêu điểm và phản hồi bằng chữ của FR-012. Sau phản hồi câu cuối, nút chính **Xem kết quả** phải mở trang kết quả dành cho khách.
 - **FR-014** — Nhãn thao tác và thông báo trạng thái thuộc phạm vi phải có bản tiếng Việt và tiếng Anh theo tùy chọn ngôn ngữ hiện có. Nghiệm thu tự động luồng học và bài học thử phải kiểm tra được với cả hai bộ nhãn, gồm các thao tác và đích điều hướng đã đổi.
 
 ### Key Entities *(include if feature involves data)*
@@ -130,14 +131,15 @@ Khách đọc phản hồi câu cuối và biết nút tiếp theo sẽ mở k�
 ### Measurable Outcomes
 
 - **SC-001** — Với cả 3 loại phiên có đăng nhập, từ phản hồi câu cuối đến khi Hôm nay hiện kết quả đã lưu cần đúng 1 lần bấm **Hoàn tất**, giảm từ 3 lần bấm. Khi kế hoạch mới còn mục chính, cần thêm đúng 1 lần bấm để mở mục ưu tiên.
-- **SC-002** — Trong mọi kịch bản nghiệm thu về lựa chọn mục, Hôm nay hiển thị đúng nhãn của các trạng thái và chọn đúng mục ưu tiên theo thứ tự kế hoạch. Sau khi hoàn tất phiên, cả 4 trường hợp ngày đã xong, kế hoạch trống, lộ trình tạm dừng và chưa có kế hoạch đều hiển thị đúng trạng thái và lối điều hướng theo FR-006. Trong 2 trường hợp lộ trình tạm dừng và chưa có kế hoạch, tóm tắt phiên vừa lưu vẫn hiển thị và số nút thử tải lại kế hoạch bằng 0. Số lần tự mở bài học thêm bằng 0.
+- **SC-002** — Trong 100% kịch bản nghiệm thu về lựa chọn mục ở câu chuyện 2, Hôm nay hiển thị đúng nhãn, chọn đúng mục ưu tiên và cho mở các mục còn lại từ danh sách. Sau khi hoàn tất phiên, cả 4 trường hợp ngày đã xong, kế hoạch trống, lộ trình tạm dừng và chưa có kế hoạch đều hiển thị đúng trạng thái và lối điều hướng theo FR-006. Trong 2 trường hợp lộ trình tạm dừng và chưa có kế hoạch, tóm tắt phiên vừa lưu vẫn hiển thị và số nút thử tải lại kế hoạch bằng 0. Số lần tự mở bài học thêm bằng 0.
 - **SC-003** — Ở cả 4 độ rộng 360, 390, 768 và 1280 px, các mẫu Hôm nay, bài học có nội dung dài và trang kết quả không cuộn ngang toàn trang. Mọi nút chính trong các mẫu có vùng chạm ít nhất 44 × 44 px.
 - **SC-004** — Trong cả 2 ngôn ngữ giao diện, người học thực hiện đủ 4 thao tác bằng bàn phím gồm mở tài liệu, trả lời, sửa câu sai và hoàn tất. Tiêu điểm hiển thị ở mọi điểm Tab được kiểm tra và chuyển tới tiêu đề kết quả sau khi tự mở Hôm nay. Phản hồi đúng và phản hồi sai đều có chữ.
-- **SC-005** — Trong các kịch bản lưu chậm, lỗi mạng, lưu báo thiếu câu và lỗi tải kế hoạch sau khi đã lưu, kết quả hiển thị đúng theo trạng thái và mỗi phiên được lưu thành công chỉ tính 1 lần vào tiến độ. Sau khi tải lại toàn bộ trang Hôm nay, số khối kết quả vừa hoàn tất ở đầu trang bằng 0. Tóm tắt đã lưu vẫn mở lại được từ mục đã hoàn thành hoặc từ liên kết bài đã xong. Số lần kết quả từ tài khoản trước xuất hiện sau đăng xuất hoặc đổi tài khoản bằng 0.
+- **SC-005** — Cả 4 kịch bản lưu chậm, lỗi mạng, lưu báo thiếu câu và lỗi tải kế hoạch sau khi đã lưu đều hiển thị đúng trạng thái. Mỗi phiên lưu thành công chỉ tính 1 lần vào tiến độ. Sau khi Hôm nay tự mở, số lần nút Quay lại trở về bước gửi hoàn tất bằng 0. Sau khi tải lại toàn bộ trang Hôm nay, số khối kết quả vừa hoàn tất ở đầu trang bằng 0. Tóm tắt đã lưu vẫn mở lại được từ mục đã hoàn thành hoặc từ liên kết bài đã xong. Số lần kết quả từ tài khoản trước xuất hiện sau đăng xuất hoặc đổi tài khoản bằng 0.
 - **SC-006** — Trong cả 2 ngôn ngữ giao diện, khách mở được trang kết quả bài học thử bằng đúng 1 lần bấm nút xem kết quả từ phản hồi câu cuối.
 
 ## Assumptions
 
 - Phụ thuộc vào kế hoạch cá nhân, trạng thái và tóm tắt phiên đã lưu, xác thực tài khoản, tùy chọn hiệu ứng và ngôn ngữ hiện có. Các hành vi mở đường dẫn và ghi nhận tiến độ dựa trên hợp đồng hiện hành. [Hợp đồng điều hướng](../010-rebuild-web-pwa/contracts/navigation.md) · [Hợp đồng REST](../010-rebuild-web-pwa/contracts/rest-api.md)
-- [GIẢ ĐỊNH CẦN XÁC NHẬN] Nếu có nhiều mục đang làm, lấy mục đầu tiên theo thứ tự kế hoạch để xác định đúng một hành động chính mà vẫn tôn trọng thứ tự sẵn có.
+[GIẢ ĐỊNH CẦN XÁC NHẬN] Nếu có nhiều mục đang làm, lấy mục đầu tiên theo thứ tự kế hoạch để xác định đúng một hành động chính mà vẫn tôn trọng thứ tự sẵn có.
+
 - Nghiệm thu cập nhật các kịch bản tự động hiện có cho luồng học và bài học thử. [Kiểm thử học tập](../../frontend/tests/e2e/study.isolated.spec.ts) · [Kiểm thử bài học thử](../../frontend/tests/e2e/trial.real.spec.ts)
