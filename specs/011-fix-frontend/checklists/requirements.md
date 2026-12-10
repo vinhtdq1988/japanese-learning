@@ -20,7 +20,7 @@
 - [x] SC-001–SC-006 đo được bằng số lần bấm, trạng thái và đích hiển thị, kích thước, khả năng thao tác, số lần ghi nhận tiến độ hoặc số lần xuất hiện dữ liệu sai tài khoản. Các tiêu chí độc lập với công nghệ thực hiện.
 - [x] Kịch bản bao phủ luồng chính, học thêm, bài học thử, mở lại bài đã xong, nút Quay lại, tải lại và đổi tài khoản.
 - [x] Trường hợp biên bao gồm nhiều mục đang làm, lưu chậm, lỗi mạng, câu còn thiếu, lỗi tải kế hoạch sau khi đã lưu, kế hoạch trống hoặc tạm dừng và dữ liệu đến muộn khi đổi tài khoản.
-- [x] Các phụ thuộc về kế hoạch, phiên, xác thực, tùy chọn và hợp đồng hiện có được nêu. Mục Assumptions ghi một giả định có lý do về thứ tự ưu tiên khi có nhiều mục đang làm.
+- [ ] Các phụ thuộc về kế hoạch, phiên, xác thực, tùy chọn và hợp đồng hiện có được nêu. Mục Assumptions ghi một giả định có lý do về thứ tự ưu tiên khi có nhiều mục đang làm. Chấp nhận: Quy tắc ưu tiên đã được ghi trong Clarifications và FR-001.
 
 ## Tuân thủ và sẵn sàng
 

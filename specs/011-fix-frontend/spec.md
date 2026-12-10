@@ -14,12 +14,13 @@
 
 **Điều kiện về hiến pháp** Tính năng dùng kế hoạch cá nhân và tiến độ đã được xác nhận, giữ quyền chọn mục học và chỉ bắt đầu học thêm khi người học chủ động chọn. Giao diện web được brief chỉ định có xung đột với ràng buộc về ứng dụng phía người dùng tại Nguyên tắc V của hiến pháp v1.2.0. Biện minh trong kế hoạch 010 được giới hạn ở tính năng 010. Trước khi phê duyệt 011, kế hoạch 011 phải đối chiếu Nguyên tắc I–VI trước và sau thiết kế, đồng thời giải quyết xung đột hoặc ghi rõ phạm vi, lý do và chi phí của ngoại lệ cho 011 trong mục Theo dõi độ phức tạp. [Hiến pháp](../../.specify/memory/constitution.md) · [Kế hoạch tính năng 010](../010-rebuild-web-pwa/plan.md)
 
-## Làm rõ
+## Clarifications
 
-### Phiên ngày 2026-12-10
+### Session 2026-12-10
 
 - Khi người học tải lại toàn bộ trang Hôm nay, khối kết quả vừa hoàn tất ở đầu trang sẽ ẩn.
 - Hôm nay hiển thị lộ trình tạm dừng và chưa có kế hoạch theo trạng thái tương ứng, với hành động điều chỉnh lộ trình.
+- Q: Khi kế hoạch có nhiều mục đang làm, Hôm nay ưu tiên mục nào theo thứ tự kế hoạch? → A: Mục đang làm đầu tiên
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -57,7 +58,7 @@ Người học nhìn thấy một hành động chính theo kế hoạch của m
 
 **Kịch bản nghiệm thu**
 
-1. **Cho trước** kế hoạch có cả mục đang làm và chưa bắt đầu, **khi** Hôm nay mở, **thì** mục đang làm được làm nổi bật và các mục còn lại vẫn mở được từ danh sách.
+1. **Cho trước** kế hoạch có ít nhất hai mục đang làm và một mục chưa bắt đầu đứng trước chúng, **khi** Hôm nay mở, **thì** chỉ mục đang làm đầu tiên theo thứ tự kế hoạch được chọn làm hành động chính và các mục còn lại vẫn mở được từ danh sách.
 2. **Cho trước** kế hoạch có mục chưa bắt đầu và không có mục đang làm, **khi** Hôm nay mở, **thì** mục chưa bắt đầu đầu tiên theo thứ tự kế hoạch là hành động chính. Nhãn trên từng mục cho biết người học sẽ bắt đầu bài học, bắt đầu ôn tập, tiếp tục hay xem kết quả.
 3. **Cho trước** có lựa chọn học thêm, **khi** Hôm nay hiển thị với bất kỳ trạng thái kế hoạch nào cho phép học thêm, **thì** lựa chọn nằm ở nhóm phụ và chỉ mở khi người học chủ động chọn.
 
@@ -92,7 +93,7 @@ Các kịch bản liên quan đến nhãn và thông báo mới được nghiệ
 
 ### Edge Cases
 
-- **Nhiều mục đang làm** Dùng mục đang làm đầu tiên theo thứ tự kế hoạch. Nếu kế hoạch mới đổi thứ tự hoặc trạng thái, xác định lại mục ưu tiên từ kế hoạch mới.
+- **Nhiều mục đang làm** Áp dụng FR-001 theo thứ tự hiện tại. Nếu kế hoạch mới đổi thứ tự hoặc trạng thái, xác định lại mục ưu tiên từ kế hoạch mới.
 - **Chậm hoặc thất bại khi lưu** Khóa nút hoàn tất trong lúc chờ. Khi chưa xác nhận lưu thành công, giữ bước hiện tại và phản hồi đang mở để người học thử lại.
 - **Phiên báo còn câu chưa trả lời** Cập nhật trạng thái phiên rồi chuyển tới câu còn thiếu đầu tiên nếu có. Nếu không tìm thấy câu còn thiếu hoặc không cập nhật được phiên, giữ bước hiện tại, hiển thị lỗi và cho thử lại.
 - **Kết quả đã lưu nhưng kế hoạch chưa sẵn sàng** Hiển thị kết quả ngay. Trong lúc tải kế hoạch mới hoặc khi tải lỗi, chưa đề xuất mục kế tiếp. Thử lại phần kế hoạch mà không ghi nhận phiên lần nữa.
@@ -104,7 +105,7 @@ Các kịch bản liên quan đến nhãn và thông báo mới được nghiệ
 
 ### Functional Requirements
 
-- **FR-001** — Hôm nay phải làm nổi bật một hành động mở mục chính khi kế hoạch còn việc. Ưu tiên mục đang làm đầu tiên, nếu không có thì chọn mục chưa bắt đầu đầu tiên, theo thứ tự kế hoạch được cung cấp. Mọi mục còn lại phải mở được từ danh sách.
+- **FR-001** — Hôm nay phải làm nổi bật đúng một hành động mở mục chính khi kế hoạch còn việc. Chọn mục đang làm đầu tiên theo thứ tự kế hoạch được cung cấp, kể cả khi mục chưa bắt đầu đứng trước. Nếu không có mục đang làm, chọn mục chưa bắt đầu đầu tiên theo cùng thứ tự. Mọi mục còn lại phải mở được từ danh sách.
 - **FR-002** — Hôm nay phải dùng nhãn **Tiếp tục** cho mục đang làm, **Bắt đầu bài học** cho bài chưa bắt đầu, **Bắt đầu ôn tập** cho gói ôn chưa bắt đầu và **Xem kết quả** cho mục đã hoàn thành. Học thêm phải nằm ở nhóm phụ và chỉ bắt đầu khi người học chọn.
 - **FR-003** — Bài học, gói ôn và bài học thêm phải giữ phản hồi sau khi câu cuối được xác nhận và đặt **Hoàn tất** làm nút chính ngay tại đó. Phản hồi sai phải giữ nút phụ **Sửa câu trả lời**. Phiên đã trả lời đủ và không có phản hồi mở phải hiển thị **Hoàn tất** trực tiếp.
 - **FR-004** — Mỗi lần chọn **Hoàn tất** phải bắt đầu đúng một lần ghi nhận phiên. Trong lúc chờ xác nhận, hiển thị đang lưu và khóa nút hoàn tất. Mỗi phiên chỉ được tính một lần vào tiến độ, kể cả khi người học thử lại sau lỗi mạng.
@@ -140,6 +141,5 @@ Các kịch bản liên quan đến nhãn và thông báo mới được nghiệ
 ## Assumptions
 
 - Phụ thuộc vào kế hoạch cá nhân, trạng thái và tóm tắt phiên đã lưu, xác thực tài khoản, tùy chọn hiệu ứng và ngôn ngữ hiện có. Các hành vi mở đường dẫn và ghi nhận tiến độ dựa trên hợp đồng hiện hành. [Hợp đồng điều hướng](../010-rebuild-web-pwa/contracts/navigation.md) · [Hợp đồng REST](../010-rebuild-web-pwa/contracts/rest-api.md)
-[GIẢ ĐỊNH CẦN XÁC NHẬN] Nếu có nhiều mục đang làm, lấy mục đầu tiên theo thứ tự kế hoạch để xác định đúng một hành động chính mà vẫn tôn trọng thứ tự sẵn có.
 
 - Nghiệm thu cập nhật các kịch bản tự động hiện có cho luồng học và bài học thử. [Kiểm thử học tập](../../frontend/tests/e2e/study.isolated.spec.ts) · [Kiểm thử bài học thử](../../frontend/tests/e2e/trial.real.spec.ts)
