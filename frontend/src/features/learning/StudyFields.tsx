@@ -171,7 +171,7 @@ export function SummaryView({
 }) {
   const m = messages[lang];
   return (
-    <>
+    <div className="study-summary">
       <p>
         {summary.correct} / {summary.total}
       </p>
@@ -179,6 +179,6 @@ export function SummaryView({
         {summary.minutesSpent} {m.minutes}
       </p>
       {summary.dayCompleted && <p>{m.dayDone}</p>}
-    </>
+    </div>
   );
 }

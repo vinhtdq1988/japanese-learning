@@ -1,0 +1,702 @@
+{
+  "process_name": "Quy trình Spec-Driven Development (Spec Kit) của dự án japanese-learning",
+  "summary": "Quy trình phát triển một feature theo Spec Kit v1.2.5 qua các skill /speckit-... của AI agent. Quy trình bắt đầu từ mô tả tính năng bằng ngôn ngữ tự nhiên (/speckit-specify) và đi qua clarify, plan, checklist, tasks, analyze, implement, converge. Sau đó mở PR vào nhánh prod để GitHub Actions chạy production-ci (verify). Bước deploy do job deploy của GitHub Actions thực hiện, nằm ngoài phạm vi Autoflow.",
+  "tools": [
+    "Spec Kit v1.2.5",
+    "/speckit-constitution",
+    "/speckit-specify",
+    "/speckit-clarify",
+    "/speckit-plan",
+    "/speckit-checklist",
+    "/speckit-tasks",
+    "/speckit-analyze",
+    "/speckit-implement",
+    "/speckit-converge",
+    "/speckit-taskstoissues (deprecated)",
+    "$speckit-... (khi chạy bằng Codex)",
+    "Python 3 (.specify/scripts/python/*.py)",
+    "Git/GitHub",
+    "GitHub Actions (production-ci, Production CI/CD)",
+    "flutter analyze / flutter test",
+    "pnpm (frontend, backend)",
+    "vitest",
+    "Playwright"
+  ],
+  "actors": [
+    {
+      "name": "Người dùng/chủ dự án",
+      "role": "Nhập mô tả tính năng và nguyên tắc hiến pháp, trả lời câu hỏi làm rõ. Quyết định tiếp tục khi checklist chưa đạt hoặc cần thêm lượt checklist, chấp thuận remediation. Chủ dự án phê duyệt sửa đổi hiến pháp và quyết định khi converge chưa hội tụ sau giới hạn lượt."
+    },
+    {
+      "name": "AI agent (Claude hoặc Codex)",
+      "role": "Chạy từng skill Spec Kit, đọc/ghi artifact, sinh code theo tasks.md. Theo a6: dùng Claude (/speckit-…) theo [agents].default của Autoflow; nếu người chạy chọn Codex thì dùng $speckit-… cho cả lượt chạy."
+    },
+    {
+      "name": "AI reviewer",
+      "role": "Duyệt cổng review-spec và review-plan (a1, a2) và tick các checklist tùy chỉnh (a7)."
+    },
+    {
+      "name": "Người phụ trách feature",
+      "role": "Mở PR từ nhánh làm việc vào prod (a15, đề xuất)."
+    },
+    {
+      "name": "Reviewer GitHub / maintainer",
+      "role": "Reviewer theo cấu hình GitHub duyệt PR. Chủ dự án hoặc maintainer được giao quyền quyết định merge sau khi production-ci xanh (a15, đề xuất)."
+    },
+    {
+      "name": "GitHub Actions",
+      "role": "Chạy job verify (production-ci) trên PR và push vào prod. Job deploy chạy trên push vào prod khi nhánh được bảo vệ và verify đạt."
+    }
+  ],
+  "work_unit": "Một feature nằm trong thư mục specs/NNN-ten-ngan/ (đánh số tuần tự, feature_numbering: sequential); feature đang hoạt động ghi ở .specify/feature.json (hiện là specs/010-rebuild-web-pwa). Nhánh làm việc theo a5: feat/<slug>, fix/<slug> hoặc ci/<slug>.",
+  "prerequisites": [
+    "Cấu trúc .specify/ (script, template, memory)",
+    "Hiến pháp dự án .specify/memory/constitution.md (hiện v1.2.0) làm chuẩn đối chiếu",
+    "Python 3 để chạy .specify/scripts/python/*.py (script: \"py\"); có bản PowerShell tương đương",
+    "Quy ước trong CLAUDE.md: mọi tài liệu Spec Kit viết bằng tiếng Việt, giữ nguyên ID, tên file, lệnh, mã",
+    "Hai bộ skill được cài cho claude và codex (.specify/integration.json)",
+    "Để triển khai: nhánh prod được bảo vệ, môi trường GitHub Prod_env và các secret/variable của workflow",
+    "Input ban đầu: mô tả tính năng bằng ngôn ngữ tự nhiên; requirement.txt là tham chiếu ý định sản phẩm"
+  ],
+  "steps": [
+    {
+      "id": "constitution",
+      "name": "/speckit-constitution",
+      "description": "Tạo/cập nhật hiến pháp dự án từ nguyên tắc người dùng cung cấp. Chạy khi cần, không phải mỗi feature. Chỉ ghi .specify/memory/constitution.md, tự tăng phiên bản theo semver và đính Sync Impact Report (HTML comment, xóa trước khi commit). Yêu cầu không thuộc hiến pháp (code, deploy…) được tách thành 'Next Actions' và không thực thi. Bản nháp được trình chủ dự án duyệt trước khi áp dụng (a14).",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-constitution"
+      ],
+      "inputs": [
+        "Nguyên tắc/giá trị do người dùng đưa",
+        "Hiến pháp hiện có",
+        "Mẫu .specify/templates/constitution-template.md"
+      ],
+      "outputs": [
+        ".specify/memory/constitution.md (hiện v1.2.0, 6 nguyên tắc I–VI)"
+      ],
+      "optional": true,
+      "human_review": {
+        "criteria": "Chủ dự án phê duyệt sửa đổi hiến pháp (sửa đổi có hiệu lực khi chủ dự án phê duyệt và file được cập nhật). Chủ dự án yêu cầu sửa thì nhận ghi chú và gửi bản mới để duyệt lại; nếu chủ dự án bác bỏ hoặc không yêu cầu sửa tiếp thì kết thúc lượt cập nhật và tiếp tục dùng hiến pháp đã phê duyệt (a14).",
+        "on_reject_goto": "constitution"
+      },
+      "loop": null,
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Trường hợp 'bác bỏ → dừng' là mặc định đề xuất ở a14; nếu workflow chỉ hỗ trợ một đích on_reject_goto thì đích mặc định là dừng và người dùng chủ động mở lại với phản hồi. Ở đây on_reject_goto ghi 'constitution' cho trường hợp chủ dự án yêu cầu sửa."
+      ],
+      "sources": [
+        ".claude/skills/speckit-constitution/SKILL.md",
+        ".specify/memory/constitution.md",
+        ".specify/templates/constitution-template.md",
+        ".specify/memory/.constitution-template.json"
+      ]
+    },
+    {
+      "id": "specify",
+      "name": "/speckit-specify <mô tả tính năng>",
+      "description": "Tạo spec cho feature: sinh tên ngắn 2–4 từ; tạo specs/NNN-ten-ngan/ (số tuần tự); chép spec-template thành spec.md; ghi .specify/feature.json; điền User Stories (P1, P2…), FR-###, SC-###, Edge Cases, Assumptions. Tối đa 3 marker [NEEDS CLARIFICATION] (người dùng chọn đáp án Q1–Q3 nếu có). Tạo checklists/requirements.md rồi tự kiểm chất lượng spec, lặp sửa tối đa 3 vòng; còn lỗi thì ghi vào notes của checklist và cảnh báo người dùng. Trước bước này, theo a5: người khởi tạo feature chọn nhánh gốc và giao Autoflow tạo hoặc dùng nhánh làm việc (feat/<slug>, fix/<slug>, ci/<slug>; feature đã có nhánh thì tiếp tục trên nhánh đó). Các script Python không tạo/chuyển nhánh Git.",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-specify",
+        "create_new_feature.py",
+        "Git (tạo/chọn nhánh làm việc)"
+      ],
+      "inputs": [
+        "Mô tả tính năng",
+        "Hiến pháp",
+        "spec-template"
+      ],
+      "outputs": [
+        "specs/NNN-ten-ngan/spec.md",
+        "specs/NNN-ten-ngan/checklists/requirements.md",
+        ".specify/feature.json"
+      ],
+      "optional": false,
+      "human_review": null,
+      "loop": {
+        "repeat_from": "specify",
+        "continue_when": "Chấm checklists/requirements.md còn mục chưa đạt (còn NEEDS CLARIFICATION, yêu cầu không kiểm thử được, SC không đo được, scope chưa rõ)",
+        "exit_when": "Mọi mục của requirements.md đạt, hoặc hết 3 vòng thì ghi tồn đọng vào notes và cảnh báo người dùng",
+        "max_iterations": 3
+      },
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Quy ước nhánh feat/fix/ci và việc Autoflow tạo nhánh là đề xuất của a5; checkout hiện tại thiếu hook before_specify nên chưa có cơ chế tạo nhánh tự động.",
+        "Tên nhánh Git và tên thư mục specs/NNN-<slug>/ là hai thứ khác nhau; BRANCH_NAME do script in ra là tên thư mục feature."
+      ],
+      "sources": [
+        ".claude/skills/speckit-specify/SKILL.md",
+        ".specify/templates/spec-template.md",
+        ".specify/feature.json",
+        ".specify/init-options.json",
+        ".specify/memory/constitution.md"
+      ]
+    },
+    {
+      "id": "clarify",
+      "name": "/speckit-clarify [vùng cần làm rõ]",
+      "description": "Tùy chọn nhưng nên chạy trước plan. Quét spec theo taxonomy thiếu/mơ hồ; hỏi từng câu một, tối đa 5 câu (trắc nghiệm kèm đề xuất hoặc trả lời ngắn ≤5 từ). Sau mỗi đáp án ghi vào '## Clarifications' → '### Session YYYY-MM-DD' và sửa ngay các mục liên quan của spec. Người dùng có thể nói 'yes'/'recommended' hoặc 'done'/'stop' để dừng sớm. Cuối cùng chấm lại checklists/requirements.md (chỉ đổi dấu [ ]/[x]) và báo cáo coverage. Nếu bỏ qua, skill cảnh báo rủi ro làm lại tăng.",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-clarify"
+      ],
+      "inputs": [
+        "spec.md",
+        "Hiến pháp",
+        "checklists/requirements.md",
+        "Câu trả lời của người dùng"
+      ],
+      "outputs": [
+        "spec.md đã cập nhật (có mục Clarifications)",
+        "checklists/requirements.md được chấm lại",
+        "Báo cáo hoàn thành/coverage"
+      ],
+      "optional": true,
+      "human_review": null,
+      "loop": {
+        "repeat_from": "clarify",
+        "continue_when": "Còn điểm mơ hồ quan trọng, người dùng chưa báo xong và chưa đủ 5 câu",
+        "exit_when": "Hết điểm mơ hồ quan trọng, người dùng báo done/stop, hoặc đủ 5 câu",
+        "max_iterations": 5
+      },
+      "decision": null,
+      "ambiguity": "none",
+      "ambiguity_notes": [],
+      "sources": [
+        ".claude/skills/speckit-clarify/SKILL.md"
+      ]
+    },
+    {
+      "id": "review-spec",
+      "name": "review-spec (cổng duyệt spec)",
+      "description": "Cổng duyệt spec đặt sau specify và clarify (nếu có), trước plan (a19). Người duyệt là AI (a1). Workflow bundled speckit định nghĩa approve/reject với reject → abort, nhưng theo a19 khi được yêu cầu sửa thì quay lại bước sinh artifact tương ứng để sửa và gửi duyệt lại.",
+      "actor": "ai",
+      "tools": [
+        ".specify/workflows/speckit/workflow.yml (cổng approve/reject)"
+      ],
+      "inputs": [
+        "spec.md",
+        "checklists/requirements.md"
+      ],
+      "outputs": [
+        "Quyết định approve hoặc reject"
+      ],
+      "optional": false,
+      "human_review": {
+        "criteria": "approve hoặc reject do AI reviewer quyết định (a1); tài liệu không nêu tiêu chí duyệt cụ thể.",
+        "on_reject_goto": "specify"
+      },
+      "loop": null,
+      "decision": null,
+      "ambiguity": "medium",
+      "ambiguity_notes": [
+        "Tiêu chí duyệt của AI reviewer chưa được nêu.",
+        "Quay lại specify hay clarify tùy nội dung cần sửa; ở đây dùng specify theo a19 ('bước sinh artifact tương ứng').",
+        "Chưa rõ giới hạn số lần reject–sửa–duyệt lại."
+      ],
+      "sources": [
+        ".specify/workflows/speckit/workflow.yml",
+        ".specify/workflows/workflow-registry.json"
+      ]
+    },
+    {
+      "id": "plan",
+      "name": "/speckit-plan [hướng dẫn]",
+      "description": "Chạy setup_plan.py; điền Technical Context và Constitution Check (lỗi nếu vi phạm không biện minh); Phase 0 sinh research.md (giải quyết mọi NEEDS CLARIFICATION); Phase 1 sinh data-model.md, contracts/, quickstart.md; kiểm lại Constitution Check sau thiết kế. Dừng với lỗi nếu thiếu spec.",
+      "actor": "ai",
+      "tools": [
+        "/speckit-plan",
+        "setup_plan.py"
+      ],
+      "inputs": [
+        "spec.md",
+        "Hiến pháp",
+        "plan-template"
+      ],
+      "outputs": [
+        "plan.md",
+        "research.md",
+        "data-model.md",
+        "contracts/*",
+        "quickstart.md"
+      ],
+      "optional": false,
+      "human_review": null,
+      "loop": null,
+      "decision": null,
+      "ambiguity": "none",
+      "ambiguity_notes": [],
+      "sources": [
+        ".claude/skills/speckit-plan/SKILL.md",
+        ".specify/templates/plan-template.md",
+        ".specify/memory/constitution.md"
+      ]
+    },
+    {
+      "id": "review-plan",
+      "name": "review-plan (cổng duyệt plan)",
+      "description": "Cổng duyệt plan đặt trước tasks (a19). Người duyệt là AI (a2). Khi được yêu cầu sửa thì quay lại bước sinh artifact tương ứng (plan) để sửa và gửi duyệt lại; workflow bundled speckit định nghĩa reject → abort.",
+      "actor": "ai",
+      "tools": [
+        ".specify/workflows/speckit/workflow.yml (cổng approve/reject)"
+      ],
+      "inputs": [
+        "plan.md",
+        "research.md",
+        "data-model.md",
+        "contracts/*",
+        "quickstart.md"
+      ],
+      "outputs": [
+        "Quyết định approve hoặc reject"
+      ],
+      "optional": false,
+      "human_review": {
+        "criteria": "approve hoặc reject do AI reviewer quyết định (a2); tài liệu không nêu tiêu chí duyệt cụ thể.",
+        "on_reject_goto": "plan"
+      },
+      "loop": null,
+      "decision": null,
+      "ambiguity": "medium",
+      "ambiguity_notes": [
+        "Tiêu chí duyệt của AI reviewer chưa được nêu.",
+        "Chưa rõ cổng này đặt trước hay sau các lượt checklist; ở đây đặt ngay sau plan theo a19 ('trước tasks').",
+        "Chưa rõ giới hạn số lần reject–sửa–duyệt lại."
+      ],
+      "sources": [
+        ".specify/workflows/speckit/workflow.yml",
+        ".specify/workflows/workflow-registry.json"
+      ]
+    },
+    {
+      "id": "checklist",
+      "name": "/speckit-checklist [lĩnh vực]",
+      "description": "Tùy chọn, chạy sau khi plan.md có nội dung (check_prerequisites.py ở chế độ thường) và trước implement; có thể trước hoặc sau tasks. Chạy khi người dùng/reviewer yêu cầu hoặc feature có lĩnh vực cần rà riêng (phân quyền, hợp đồng API, phát hành, biên soạn nội dung) (a8). Sinh checklist 'unit test cho yêu cầu' (kiểm chất lượng yêu cầu: đầy đủ, rõ ràng, nhất quán, đo được, bao phủ), không kiểm tra hành vi code. Hỏi tối đa 3 câu làm rõ (tối đa 5 nếu cần). Tạo checklists/<domain>.md (CHK###, tạo mới hoặc nối tiếp file cũ), mọi item ở trạng thái [ ]. Reviewer là AI tick [x] (a7). Mặc định tối đa 3 lượt tạo/bổ sung mỗi feature, mỗi lượt một lĩnh vực; cần thêm lượt thì do người (human) quyết định (a3, a8).",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-checklist",
+        "check_prerequisites.py"
+      ],
+      "inputs": [
+        "spec.md",
+        "plan.md",
+        "tasks.md (nếu có)",
+        "Hiến pháp",
+        "Câu trả lời của người dùng"
+      ],
+      "outputs": [
+        "specs/NNN-ten-ngan/checklists/<domain>.md"
+      ],
+      "optional": true,
+      "human_review": null,
+      "loop": {
+        "repeat_from": "checklist",
+        "continue_when": "Cần checklist cho lĩnh vực khác hoặc nối thêm vào file đã có và chưa quá 3 lượt mỗi feature",
+        "exit_when": "Không cần thêm lượt checklist, hoặc đã đủ 3 lượt và chưa có quyết định của người cho thêm",
+        "max_iterations": 3
+      },
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Giới hạn 3 lượt là đề xuất của Autoflow (a8).",
+        "Người (human) quyết định khi cần lượt vượt giới hạn (a3) nhưng chưa nêu cụ thể là chủ dự án hay người khác; reviewer tick là AI (a7)."
+      ],
+      "sources": [
+        ".claude/skills/speckit-checklist/SKILL.md",
+        ".specify/scripts/python/check_prerequisites.py",
+        ".specify/templates/checklist-template.md"
+      ]
+    },
+    {
+      "id": "tasks",
+      "name": "/speckit-tasks [ràng buộc]",
+      "description": "Chạy setup_tasks.py; sinh tasks.md theo user story (Phase 1 Setup, Phase 2 Foundational, Phase 3+ mỗi story, Phase cuối Polish). Mỗi task dạng '- [ ] T### [P?] [US?] mô tả + đường dẫn file'; có phần dependencies, ví dụ chạy song song, chiến lược MVP. Test chỉ được sinh khi spec/người dùng yêu cầu. Theo a11, thêm task cập nhật docs/huong-dan-su-dung/ khi feature đổi thao tác, màn hình, quyền theo vai trò hoặc hành vi được mô tả trong tài liệu; kích hoạt quy trình content/ (G0/G1) khi feature thêm/sửa nội dung học. Dừng với lỗi nếu thiếu plan.md hoặc spec.md.",
+      "actor": "ai",
+      "tools": [
+        "/speckit-tasks",
+        "setup_tasks.py"
+      ],
+      "inputs": [
+        "plan.md",
+        "spec.md",
+        "data-model.md, contracts/, research.md, quickstart.md (nếu có)",
+        "Hiến pháp"
+      ],
+      "outputs": [
+        "specs/NNN-ten-ngan/tasks.md"
+      ],
+      "optional": false,
+      "human_review": null,
+      "loop": null,
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Quy tắc cập nhật docs/huong-dan-su-dung/ và kích hoạt content/ là đề xuất (a11); tài liệu gốc chưa tìm thấy quy định chung."
+      ],
+      "sources": [
+        ".claude/skills/speckit-tasks/SKILL.md",
+        ".specify/templates/tasks-template.md"
+      ]
+    },
+    {
+      "id": "analyze",
+      "name": "/speckit-analyze [trọng tâm]",
+      "description": "Tùy chọn, chỉ chạy sau tasks. Phân tích chỉ đọc spec.md, plan.md, tasks.md và hiến pháp: trùng lặp, mơ hồ, thiếu đặc tả, vi phạm hiến pháp, khoảng trống phủ, mâu thuẫn. Xuất báo cáo trong phiên (tối đa 50 finding, mức CRITICAL/HIGH/MEDIUM/LOW), hỏi có muốn đề xuất sửa không; không tự sửa. Finding CRITICAL chặn implement (a12): quay về specify (chế độ sửa spec hiện có) khi lỗi ở phạm vi/yêu cầu; về plan khi lỗi ở thiết kế, hợp đồng hoặc áp dụng hiến pháp; về tasks khi spec và plan đúng nhưng thiếu task, phụ thuộc hoặc độ phủ. Nhiều finding thì chọn bước sớm nhất cần sửa, cập nhật artifact bị ảnh hưởng rồi chạy lại analyze. Nếu việc sửa đòi thay đổi nguyên tắc hiến pháp, chuyển đề xuất cho chủ dự án qua luồng constitution riêng.",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-analyze"
+      ],
+      "inputs": [
+        "spec.md",
+        "plan.md",
+        "tasks.md",
+        "Hiến pháp"
+      ],
+      "outputs": [
+        "Báo cáo trong phiên (không ghi file)",
+        "Gợi ý lệnh tiếp theo"
+      ],
+      "optional": true,
+      "human_review": {
+        "criteria": "Người dùng đọc báo cáo và quyết định có áp remediation hay không; không được còn CRITICAL chưa xử lý trước khi implement. Việc điều hướng quay lại bước nào xem ở decision.",
+        "on_reject_goto": null
+      },
+      "loop": null,
+      "decision": {
+        "question": "Báo cáo analyze có finding CRITICAL không, và thuộc loại nào?",
+        "outcomes": [
+          {
+            "condition": "CRITICAL do lỗi phạm vi hoặc yêu cầu",
+            "goto": "specify"
+          },
+          {
+            "condition": "CRITICAL do lỗi thiết kế, hợp đồng hoặc áp dụng hiến pháp",
+            "goto": "plan"
+          },
+          {
+            "condition": "CRITICAL do spec và plan đúng nhưng thiếu task, phụ thuộc hoặc độ phủ",
+            "goto": "tasks"
+          },
+          {
+            "condition": "Việc sửa đòi hỏi thay đổi một nguyên tắc hiến pháp: chuyển đề xuất cho chủ dự án qua luồng constitution riêng",
+            "goto": "constitution"
+          },
+          {
+            "condition": "Không có CRITICAL chưa xử lý (bước taskstoissues bị bỏ khỏi workflow mặc định)",
+            "goto": "implement"
+          }
+        ]
+      },
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Quy tắc điều hướng theo loại finding là đề xuất (a12).",
+        "Số lần chạy lại analyze sau khi sửa chưa có giới hạn trong nguồn.",
+        "Khi quay về constitution thì chưa rõ luồng tiếp tục lại ở đâu sau khi chủ dự án quyết định."
+      ],
+      "sources": [
+        ".claude/skills/speckit-analyze/SKILL.md"
+      ]
+    },
+    {
+      "id": "taskstoissues",
+      "name": "/speckit-taskstoissues [bộ lọc] (deprecated)",
+      "description": "Tùy chọn, deprecated. Chuyển từng task thành GitHub issue (tiêu đề 'T001: <mô tả>'), bỏ qua task đã có issue; chỉ chạy nếu remote là GitHub và chỉ tạo issue trong repo khớp remote. Skill khuyên dùng extension github. Theo a13, bước này bị bỏ khỏi workflow mặc định; khi chủ dự án yêu cầu tạo issue thì dùng extension github (/speckit-github-taskstoissues trên Claude, $speckit-github-taskstoissues trên Codex) sau khi extension được cài. Tạo issue là tác động ra bên ngoài.",
+      "actor": "ai",
+      "tools": [
+        "/speckit-taskstoissues",
+        "/speckit-github-taskstoissues (extension github, chưa cài)"
+      ],
+      "inputs": [
+        "tasks.md",
+        "URL remote git"
+      ],
+      "outputs": [
+        "GitHub issues"
+      ],
+      "optional": true,
+      "human_review": null,
+      "loop": null,
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Chưa xác minh được lịch sử sử dụng trên GitHub; extension github chưa được đăng ký ở checkout hiện tại."
+      ],
+      "sources": [
+        ".claude/skills/speckit-taskstoissues/SKILL.md"
+      ]
+    },
+    {
+      "id": "implement",
+      "name": "/speckit-implement [hướng dẫn/bộ lọc task]",
+      "description": "Đọc trạng thái mọi checklist (chỉ đọc); nếu còn item chưa tick thì dừng và hỏi 'proceed anyway?' — người (human) quyết định (a3): 'no/wait/stop' thì dừng, 'yes/proceed/continue' thì tiếp tục. Sau đó đọc tasks.md, plan.md và các tài liệu liên quan; kiểm tra/tạo file ignore; thực thi task theo phase, theo thứ tự phụ thuộc (task [P] có thể song song, TDD nếu có test); báo tiến độ, dừng khi task không song song lỗi; đánh dấu [X] task đã xong trong tasks.md; xác nhận spec/test/plan khi hoàn tất. Theo a10, chạy test liên quan tại mốc hoàn thành từng nhóm task và chạy lại bộ kiểm tra của mọi thành phần bị ảnh hưởng cuối implement, trước converge: Flutter (client/) `flutter analyze` và `flutter test`; React PWA (frontend/) `pnpm --dir frontend typecheck`, `pnpm --dir frontend build`, `pnpm --dir frontend test:e2e` (chuẩn bị Chromium, PostgreSQL, Mailpit theo quickstart); Backend `pnpm --dir backend typecheck` và `pnpm --dir backend test:unit`, khi đổi API/lưu trữ/tích hợp chạy thêm `pnpm --dir backend exec vitest run --project db` với các file liên quan trên CSDL kiểm thử riêng. Với lỗi/tối ưu hiệu năng, lấy baseline theo quickstart.md hoặc tasks.md trước khi sửa nếu feature quy định. Dừng với lỗi nếu thiếu tasks.md.",
+      "actor": "mixed",
+      "tools": [
+        "/speckit-implement",
+        "flutter analyze",
+        "flutter test",
+        "pnpm --dir frontend typecheck",
+        "pnpm --dir frontend build",
+        "pnpm --dir frontend test:e2e",
+        "pnpm --dir backend typecheck",
+        "pnpm --dir backend test:unit",
+        "pnpm --dir backend exec vitest run --project db"
+      ],
+      "inputs": [
+        "tasks.md",
+        "plan.md",
+        "data-model.md",
+        "contracts/",
+        "research.md",
+        "quickstart.md",
+        "Hiến pháp",
+        "checklists/*"
+      ],
+      "outputs": [
+        "Mã nguồn/test/cấu hình theo task",
+        "tasks.md có các task [X]",
+        "Các file ignore"
+      ],
+      "optional": false,
+      "human_review": null,
+      "loop": null,
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Danh sách lệnh kiểm thử và mốc chạy là đề xuất (a10), không phải quy định có sẵn trong nguồn.",
+        "Việc cập nhật docs/huong-dan-su-dung/ và quy trình content/ (G0/G1) là đề xuất theo điều kiện (a11)."
+      ],
+      "sources": [
+        ".claude/skills/speckit-implement/SKILL.md"
+      ]
+    },
+    {
+      "id": "converge",
+      "name": "/speckit-converge",
+      "description": "Chạy sau implement. Đối chiếu code hiện tại với spec/plan/tasks/hiến pháp (không dùng git, không so diff); phân loại khoảng trống missing/partial/contradicts/unrequested, gán mức độ. Nếu còn việc: chỉ nối thêm '## Phase N: Convergence' vào cuối tasks.md (task T{max+1}…, mỗi task ghi source-ref và gap-type) rồi chạy lại implement. Nếu không còn: không sửa tasks.md và báo 'Converged'. Không sửa spec/plan/code. Theo a9: tối đa 3 lần chạy converge mỗi lượt Autoflow (lần đầu sau implement + tối đa 2 lần sau khi sửa); lần thứ ba vẫn còn việc thì giữ các task đã thêm, báo mục còn mở và chờ chủ dự án quyết định tiếp tục hoặc xử lý thủ công trước khi chuyển sang PR. Nếu vòng sửa đổi code thì chạy lại các kiểm tra bị ảnh hưởng (a10).",
+      "actor": "ai",
+      "tools": [
+        "/speckit-converge"
+      ],
+      "inputs": [
+        "spec.md",
+        "plan.md",
+        "tasks.md",
+        "Hiến pháp",
+        "Code hiện tại"
+      ],
+      "outputs": [
+        "tasks.md có thêm phase Convergence, hoặc báo cáo 'Converged'"
+      ],
+      "optional": true,
+      "human_review": null,
+      "loop": {
+        "repeat_from": "implement",
+        "continue_when": "converge nối task mới vào tasks.md (kết quả tasks_appended)",
+        "exit_when": "converge báo 'Converged', hoặc đủ 3 lần converge mà còn việc thì dừng chờ chủ dự án quyết định",
+        "max_iterations": 3
+      },
+      "decision": {
+        "question": "Kết quả converge là gì?",
+        "outcomes": [
+          {
+            "condition": "Converged",
+            "goto": "pr-verify"
+          },
+          {
+            "condition": "Đã chạy 3 lần converge mà còn việc: giữ task đã thêm, báo mục còn mở, chờ chủ dự án quyết định tiếp tục hoặc xử lý thủ công trước khi chuyển sang PR",
+            "goto": null
+          }
+        ]
+      },
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Giới hạn 3 lần là đề xuất cho Autoflow (a9); nguồn gốc không quy định số vòng tối đa."
+      ],
+      "sources": [
+        ".claude/skills/speckit-converge/SKILL.md"
+      ]
+    },
+    {
+      "id": "pr-verify",
+      "name": "Mở PR vào prod và job verify (production-ci)",
+      "description": "Người phụ trách feature mở PR từ nhánh làm việc vào prod (a15; skill converge chỉ gợi ý 'opening a PR' sau khi converged). Workflow 'Production CI/CD' kích hoạt job verify ('production-ci') trên PR và push vào prod: kiểm tra cú pháp bash của 4 script triển khai; chạy backend typecheck và unit test trong container Node 22 (pnpm typecheck, pnpm test:unit); build image api và web; dựng triển khai HTTP bằng scripts/deploy-production.sh; kiểm tra homepage, manifest.webmanifest và /api/v1/trial/content. Điều kiện merge theo a4: build và test không fail. Reviewer theo cấu hình GitHub duyệt; chủ dự án/maintainer được giao quyền quyết định merge sau khi production-ci xanh và GitHub báo đủ điều kiện merge (a15). Nếu verify lỗi do code/test/cấu hình trong repo thì quay về implement sửa trên nhánh PR hiện có, chạy lại kiểm tra liên quan, chạy converge nếu bản sửa ảnh hưởng hành vi/phạm vi, rồi cập nhật PR; lỗi runner/dịch vụ tạm thời thì người có quyền rerun job trên cùng commit; lỗi sau push vào prod thì báo maintainer (a16).",
+      "actor": "mixed",
+      "tools": [
+        "Git/GitHub (PR)",
+        "GitHub Actions (production-ci, job verify)",
+        "scripts/deploy-production.sh"
+      ],
+      "inputs": [
+        "Nhánh PR vào prod",
+        "Secret/biến CI"
+      ],
+      "outputs": [
+        "Kết quả job production-ci (đạt/không đạt)",
+        "PR được merge vào prod (do người có quyền thực hiện)"
+      ],
+      "optional": false,
+      "human_review": {
+        "criteria": "Reviewer theo cấu hình GitHub duyệt PR; chủ dự án hoặc maintainer được giao quyền quyết định merge sau khi production-ci xanh và GitHub báo đủ mọi điều kiện merge (a15, đề xuất).",
+        "on_reject_goto": null
+      },
+      "loop": null,
+      "decision": {
+        "question": "Job verify (production-ci) có đạt không?",
+        "outcomes": [
+          {
+            "condition": "Đạt: build và test không fail",
+            "goto": null
+          },
+          {
+            "condition": "Lỗi do code, test hoặc cấu hình trong repo",
+            "goto": "implement"
+          },
+          {
+            "condition": "Lỗi runner hoặc dịch vụ tạm thời: người có quyền rerun job trên cùng commit",
+            "goto": "pr-verify"
+          }
+        ]
+      },
+      "ambiguity": "medium",
+      "ambiguity_notes": [
+        "Chưa xác minh số lượt duyệt, danh sách reviewer và required status checks trong Rulesets/Branches của GitHub (chỉ biết yêu cầu build và test không fail, a4).",
+        "Chưa xác định cụ thể ai mở, duyệt và merge từng PR; luồng người trong a15 chỉ là đề xuất.",
+        "Chưa rõ quay lại bước nào khi reviewer reject PR (a16 chỉ nói về verify lỗi).",
+        "master chưa có bằng chứng là bước tích hợp bắt buộc; lịch sử cho thấy PR #1–#10 merge trực tiếp vào prod."
+      ],
+      "sources": [
+        ".github/workflows/production.yml",
+        ".claude/skills/speckit-converge/SKILL.md"
+      ]
+    },
+    {
+      "id": "deploy",
+      "name": "Push/merge vào prod → job deploy (Deploy to production)",
+      "description": "Sau khi verify đạt, chỉ chạy khi github.ref là refs/heads/prod và nhánh được bảo vệ. Job dùng environment Prod_env, concurrency production-deploy. Kiểm tra commit vẫn là head của prod (nếu đã bị vượt thì bỏ qua các bước SSH), cài sshpass, rồi chạy scripts/deploy-production-ssh.sh để triển khai commit đã verify qua SSH. Theo a17 và a18, Autoflow không thực hiện deploy; bước này do GitHub Actions chạy và nằm ngoài phạm vi tự động hóa của Autoflow, kể cả việc xử lý khi bỏ qua/thất bại SSH.",
+      "actor": "script",
+      "tools": [
+        "GitHub Actions (job deploy)",
+        "sshpass",
+        "scripts/deploy-production-ssh.sh"
+      ],
+      "inputs": [
+        "Commit trên prod",
+        "Secrets/vars của repo (đã che trong tệp nạp)",
+        "Environment Prod_env"
+      ],
+      "outputs": [
+        "Bản triển khai production"
+      ],
+      "optional": false,
+      "human_review": null,
+      "loop": null,
+      "decision": null,
+      "ambiguity": "low",
+      "ambiguity_notes": [
+        "Autoflow không thực hiện deploy (a17, a18), nên cấu hình required reviewers của Prod_env và cách xử lý khi bước SSH bị bỏ qua/thất bại nằm ngoài phạm vi workflow tự động.",
+        "Tác động ra bên ngoài (triển khai production qua SSH) do GitHub Actions thực hiện, cần quyền rõ ràng nếu sau này đưa vào tự động hóa."
+      ],
+      "sources": [
+        ".github/workflows/production.yml"
+      ]
+    }
+  ],
+  "completion_criteria": [
+    {
+      "after_step": "constitution",
+      "condition": "Không còn token [ALL_CAPS] chưa giải thích; dòng phiên bản khớp báo cáo; ngày theo ISO; nguyên tắc dùng ngôn ngữ kiểm chứng được (MUST/SHOULD); chủ dự án phê duyệt",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "specify",
+      "condition": "Mọi mục của checklists/requirements.md đạt (không còn NEEDS CLARIFICATION, yêu cầu kiểm thử được, SC đo được và không gắn công nghệ, scope rõ); hoặc tồn đọng được ghi rõ sau 3 vòng",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "clarify",
+      "condition": "Không quá 5 câu; mỗi câu đúng 1 bullet trong Clarifications; không còn mâu thuẫn/placeholder; checklist requirements.md được chấm lại",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "plan",
+      "condition": "Constitution Check đạt trước Phase 0 và sau Phase 1; mọi NEEDS CLARIFICATION trong research.md đã giải quyết",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "checklist",
+      "condition": "Các item mới ở dạng câu hỏi về chất lượng yêu cầu, ≥80% có tham chiếu truy vết; tick [x] chỉ khi reviewer xác nhận",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "tasks",
+      "condition": "Mọi task đúng định dạng '- [ ] T### [P?] [US?] mô tả + đường dẫn'; mỗi story độc lập kiểm thử được",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "analyze",
+      "condition": "Báo cáo không có CRITICAL chưa xử lý trước khi implement",
+      "checked_by": "human"
+    },
+    {
+      "after_step": "implement",
+      "condition": "Mọi task trong tasks.md là [X]; tính năng khớp spec; test pass và đạt độ phủ yêu cầu; theo đúng plan",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "converge",
+      "condition": "Kết quả 'Converged': code thỏa spec/plan/tasks/hiến pháp, tasks.md không đổi",
+      "checked_by": "ai"
+    },
+    {
+      "after_step": "pr-verify",
+      "condition": "Job production-ci đạt: kiểm tra script bash, backend typecheck và unit test, build image, homepage có href=\"/manifest.webmanifest\", manifest display == \"standalone\" và icon 192/512, /api/v1/trial/content có hai kind grammar+vocabulary và mỗi unit có items và exercises",
+      "checked_by": "command"
+    },
+    {
+      "after_step": "deploy",
+      "condition": "Bước SSH triển khai thành công commit đã verify sau khi xác nhận commit là head hiện tại của prod; job bỏ qua các bước SSH khi commit đã cũ nên cần kiểm tra kết quả bước triển khai để xác nhận đã phát hành",
+      "checked_by": "command"
+    }
+  ],
+  "automation_notes": [
+    "Chỉ đọc: analyze; kiểm tra checklist ở đầu implement; phần 'Findings' của converge; job verify ở pr-verify (không thay đổi hệ thống thật ngoài môi trường CI).",
+    "Sửa tài liệu: constitution (chỉ constitution.md), specify (spec + checklist + feature.json), clarify (sửa spec.md, tick lại requirements.md), plan (plan và artifact thiết kế), checklist (tạo/nối checklist), tasks (tạo tasks.md), converge (chỉ append vào tasks.md).",
+    "Sửa code: chỉ implement (và các task Convergence chạy lại qua implement). converge không tự sửa code.",
+    "Cần tương tác người: specify (tối đa 3 câu), clarify (tối đa 5 câu), checklist (3–5 câu và quyết định thêm lượt vượt giới hạn), implement (gate checklist chưa đạt), constitution (chủ dự án duyệt), converge khi hết 3 lượt mà chưa Converged, pr-verify (mở PR, duyệt, merge do người có quyền).",
+    "Tác động ra bên ngoài: taskstoissues tạo issue trên GitHub (đã bỏ khỏi workflow mặc định); deploy triển khai production qua SSH nhưng Autoflow không thực hiện (a17, a18).",
+    "Hook mở rộng: khi .specify/extensions.yml tồn tại và có hook phù hợp, xử lý before_*/after_* theo cấu hình thực tế. Checkout hiện tại không đăng ký hook (thiếu before_specify nên không tự tạo nhánh).",
+    "Các tệp docs/huong-dan-su-dung/*.md là hướng dẫn sử dụng sản phẩm theo vai trò, không phải nguồn mô tả quy trình phát triển.",
+    "Workflow bundled speckit (specify → review-spec → plan → review-plan → tasks → implement, reject → abort) đã đăng ký nhưng chưa tìm thấy nhật ký feature chạy qua engine này; theo a19 Autoflow là luồng chính và giữ các bước dự án đang dùng."
+  ],
+  "open_questions": [
+    {
+      "id": "q1",
+      "question": "Cổng review-spec do AI duyệt dựa trên tiêu chí cụ thể nào, và số lần tối đa cho chu trình reject → sửa (specify/clarify) → duyệt lại là bao nhiêu? Khi cần sửa thì quay lại specify hay clarify?",
+      "related_step": "review-spec",
+      "why_needed": "Cần để đặt on_reject_goto chính xác và max_iterations cho vòng sửa–duyệt lại, tránh vòng lặp không giới hạn."
+    },
+    {
+      "id": "q2",
+      "question": "Cổng review-plan do AI duyệt có tiêu chí gì, đặt trước hay sau các lượt checklist (cùng trước tasks), và giới hạn số lần reject → sửa plan → duyệt lại là bao nhiêu?",
+      "related_step": "review-plan",
+      "why_needed": "Quyết định thứ tự review-plan so với checklist và giới hạn vòng sửa của workflow tự động."
+    },
+    {
+      "id": "q3",
+      "question": "Trong Rulesets/Branches của GitHub cho prod: số lượt duyệt tối thiểu, danh sách reviewer và required status checks khác ngoài build/test là gì; ai cụ thể mở, duyệt và merge PR; khi reviewer reject PR thì quay lại bước nào?",
+      "related_step": "pr-verify",
+      "why_needed": "Cần để xác định cổng duyệt PR, người chịu trách nhiệm merge và đích quay lại khi reject trong workflow tự động; hiện a4 chỉ xác nhận yêu cầu build và test không fail."
+    }
+  ],
+  "assumptions": [
+    "(suy luận) Bước mở PR vào prod được suy luận từ gợi ý 'opening a PR' của skill converge và từ lịch sử merge PR #1–#10 vào prod; tài liệu gốc ghi rõ phần này là suy luận.",
+    "(suy luận) Cổng review-spec và review-plan được đưa vào quy trình theo a19; vị trí của review-plan được đặt ngay sau plan (trước checklist và tasks) vì a2 chưa trả lời thứ tự so với checklist.",
+    "(suy luận) Đích quay lại khi reject ở review-spec là specify và ở review-plan là plan, theo mô tả 'quay lại bước sinh artifact tương ứng' của a19.",
+    "(suy luận) Vòng implement ↔ converge được mô hình hóa là một vòng lặp gắn vào bước converge với repeat_from = implement.",
+    "(suy luận) Bước deploy được giữ làm bước cuối của quy trình hiện tại để mô tả đầy đủ luồng phát hành, dù Autoflow không thực hiện (a17, a18).",
+    "(suy luận) Bước taskstoissues vẫn được ghi nhận trong quy trình hiện tại nhưng đặt optional và bị bỏ qua trong nhánh mặc định của analyze theo a13."
+  ]
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Launcher autoflow riêng của kit này (autoflow install-local). Không sửa tay.
+here="$(cd "$(dirname "$0")" && pwd)"
+home="$(dirname "$here")"
+if [ -x "$home/.venv/Scripts/python.exe" ]; then
+  py="$home/.venv/Scripts/python.exe"
+else
+  py="$home/.venv/bin/python"
+fi
+AUTOFLOW_HOME="$home" exec "$py" -m autoflow "$@"

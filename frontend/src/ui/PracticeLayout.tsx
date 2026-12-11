@@ -31,12 +31,16 @@ export function PracticeLayout({
   lang,
   stage,
   title,
+  heading: screenTitle,
+  intro,
   children,
   reference,
 }: {
   lang: Language;
   stage: string;
   title: string;
+  heading?: string;
+  intro?: ReactNode;
   children: ReactNode;
   reference?: ReactNode;
 }) {
@@ -54,13 +58,18 @@ export function PracticeLayout({
   }, [stage]);
 
   return (
-    <div className={reference ? 'practice-layout has-reference' : 'practice-layout'}>
-      <section className="practice-card">
+    <section
+      className={
+        reference ? 'practice-card practice-layout has-reference' : 'practice-card practice-layout'
+      }
+    >
+      <header className="practice-intro">
+        {screenTitle && <h2 className="lesson-title">{screenTitle}</h2>}
         <h3 ref={heading} tabIndex={-1}>
           {title}
         </h3>
-        {children}
-      </section>
+        {intro}
+      </header>
       {reference && (
         <aside className="practice-reference" aria-label={m.lessonReference}>
           <h3 className="reference-heading">{m.lessonReference}</h3>
@@ -78,6 +87,7 @@ export function PracticeLayout({
           </div>
         </aside>
       )}
-    </div>
+      <div className="practice-body">{children}</div>
+    </section>
   );
 }

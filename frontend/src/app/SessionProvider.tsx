@@ -3,6 +3,7 @@ import {
   useContext,
   useCallback,
   useLayoutEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -10,11 +11,44 @@ import {
 import { flushSync } from 'react-dom';
 import { Session } from './session';
 import type { RequestOptions } from '../api/http';
+import type { Summary } from '../features/learning/study';
 
 const Context = createContext<Session | null>(null);
+type CompletedSession = { sessionId: string; summary: Summary };
+const CompletionContext = createContext<{
+  publish: (result: CompletedSession) => boolean;
+  take: () => CompletedSession | undefined;
+} | null>(null);
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session] = useState(() => new Session());
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  const owner = state.me?.id;
+  const generation = state.generation;
+  const completion = useMemo(() => {
+    let pending: CompletedSession | undefined;
+    function isCurrent() {
+      const current = session.snapshot();
+      return (
+        !!owner &&
+        current.status === 'active' &&
+        current.me?.id === owner &&
+        current.generation === generation
+      );
+    }
+    return {
+      publish(result: CompletedSession) {
+        if (!isCurrent()) return false;
+        pending = result;
+        return true;
+      },
+      take() {
+        const result = pending;
+        pending = undefined;
+        return isCurrent() ? result : undefined;
+      },
+    };
+  }, [session, owner, generation]);
   useLayoutEffect(() => {
     void session.resume();
     const resume = () =>
@@ -36,9 +70,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [session]);
   return (
     <Context.Provider key={state.generation} value={session}>
-      {children}
+      <CompletionContext.Provider value={completion}>{children}</CompletionContext.Provider>
     </Context.Provider>
   );
+}
+export function useSessionCompletion() {
+  const completion = useContext(CompletionContext);
+  if (!completion) throw new Error('Missing SessionProvider');
+  return completion;
 }
 export function useSession() {
   const session = useContext(Context);

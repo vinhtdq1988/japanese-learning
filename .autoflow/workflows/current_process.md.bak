@@ -1,0 +1,109 @@
+# Quy trình hiện tại: Quy trình Spec-Driven Development (Spec Kit) của dự án japanese-learning
+
+> Trích xuất tự động bởi AI (agent: claude) từ `manual_process.md` + 15 câu trả lời trong `questions.md` ngày 2026-12-10. Dữ liệu đầy đủ: `current_process.json`. Đây là bản mô tả **hiện trạng**, chưa phải workflow đề xuất.
+
+## Tổng quan
+
+Quy trình đưa một feature từ mô tả tính năng bằng ngôn ngữ tự nhiên đến code đã hội tụ với spec, qua các skill Spec Kit (specify → clarify → plan → checklist → tasks → analyze → implement → converge). Sau đó là PR vào `prod` và job `verify` của GitHub Actions. Bước deploy được mô tả trong tài liệu nhưng Autoflow không thực hiện.
+
+- **Công cụ**: Spec Kit v1.2.5; /speckit-constitution; /speckit-specify; /speckit-clarify; /speckit-plan; /speckit-checklist; /speckit-tasks; /speckit-analyze; /speckit-taskstoissues (deprecated); /speckit-implement; /speckit-converge; Python 3 (.specify/scripts/python/*.py); GitHub Actions (workflow Production CI/CD); flutter analyze / flutter test; pnpm (frontend, backend); vitest; Git
+- **Actor**: Chủ dự án (Phê duyệt sửa đổi hiến pháp, quyết định khi converge hết giới hạn vòng, quyết định merge PR (cùng maintainer được giao quyền), quyết định khi checklist chưa đạt.); Người dùng / người khởi tạo feature (Nhập mô tả tính năng, chọn nhánh gốc, trả lời câu hỏi làm rõ, đọc báo cáo analyze và quyết định remediation.); Người phụ trách feature (Mở PR từ nhánh làm việc vào `prod`.); AI agent (Claude mặc định theo `[agents].default`; Codex khi người chạy chủ động chọn) (Chạy các skill Spec Kit, đọc/ghi artifact, sinh code theo `tasks.md`, duyệt/tick checklist tùy chỉnh.); Reviewer (Duyệt PR theo cấu hình GitHub; theo tài liệu gốc là người tick checklist tùy chỉnh (theo câu trả lời a3 thì do AI duyệt).); Maintainer (Được giao quyền quyết định merge PR vào `prod`; xử lý lỗi sau push vào `prod`.); GitHub Actions (Chạy job `verify` (production-ci) trên PR và push vào `prod`; job `deploy` chỉ trên push vào `prod`.)
+- **Đơn vị công việc**: Một feature, nằm trong thư mục `specs/NNN-<slug>/` (đánh số tuần tự); feature đang hoạt động ghi ở `.specify/feature.json`. Làm việc trên nhánh `feat/<slug>`, `fix/<slug>` hoặc `ci/<slug>`.
+- **Điều kiện tiên quyết**: Cấu trúc `.specify/` (script, template, memory); Hiến pháp dự án `.specify/memory/constitution.md` (hiện v1.2.0) làm chuẩn đối chiếu; Python 3 để chạy `.specify/scripts/python/*.py` (`script: "py"`); có bản PowerShell tương đương; Quy ước ngôn ngữ trong `CLAUDE.md`: mọi tài liệu Spec Kit viết bằng tiếng Việt, giữ nguyên ID, tên file, lệnh, mã; Để phát hành: nhánh `prod` được bảo vệ, môi trường GitHub `Prod_env` và các secret/variable của workflow; Input ban đầu: mô tả tính năng bằng ngôn ngữ tự nhiên; `requirement.txt` là tham chiếu ý định sản phẩm; Khi chạy kiểm thử frontend: Chromium, PostgreSQL và Mailpit theo quickstart
+
+## Các bước
+
+| # | id | Bước | Actor | Input | Output | Mơ hồ |
+|---|----|------|-------|-------|--------|-------|
+| 1 | `constitution` | Tạo/sửa hiến pháp dự án (/speckit-constitution) *(tùy chọn)* | mixed | Nguyên tắc/giá trị do người dùng đưa; `.specify/templates/constitution-template.md`; Hiến pháp hiện có | `.specify/memory/constitution.md` (hiện v1.2.0, 6 nguyên tắc I–VI) | low |
+| 2 | `prepare-branch` | Chuẩn bị nhánh làm việc | mixed | Nhánh gốc do người khởi tạo chọn; Loại thay đổi (tính năng mới / sửa lỗi / CI-CD) | Nhánh làm việc `feat/<slug>` \| `fix/<slug>` \| `ci/<slug>` | low |
+| 3 | `specify` | /speckit-specify <mô tả tính năng> | mixed | Mô tả tính năng; Hiến pháp; `spec-template` | specs/NNN-ten-ngan/spec.md; specs/NNN-ten-ngan/checklists/requirements.md; .specify/feature.json | none |
+| 4 | `clarify` | /speckit-clarify [vùng cần làm rõ] *(tùy chọn)* | mixed | spec.md; Hiến pháp; checklists/requirements.md | spec.md đã cập nhật (có mục Clarifications); checklists/requirements.md được chấm lại; Báo cáo hoàn thành | none |
+| 5 | `review-spec` | review-spec (duyệt spec) | human | spec.md; checklists/requirements.md | Quyết định approve/reject | medium |
+| 6 | `plan` | /speckit-plan [hướng dẫn] | ai | spec.md; Hiến pháp; plan-template | plan.md; research.md; data-model.md; contracts/*; quickstart.md | none |
+| 7 | `review-plan` | review-plan (duyệt plan) | human | plan.md; research.md; data-model.md; contracts/*; quickstart.md | Quyết định approve/reject | medium |
+| 8 | `checklist` | /speckit-checklist [lĩnh vực] *(tùy chọn)* | mixed | spec.md; plan.md; tasks.md (nếu có); Hiến pháp; Câu trả lời của người dùng | specs/NNN-ten-ngan/checklists/<domain>.md | low |
+| 9 | `tasks` | /speckit-tasks [ràng buộc] | ai | plan.md; spec.md; data-model.md, contracts/, research.md, quickstart.md (nếu có); Hiến pháp | specs/NNN-ten-ngan/tasks.md | low |
+| 10 | `analyze` | /speckit-analyze [trọng tâm] *(tùy chọn)* | mixed | spec.md; plan.md; tasks.md; Hiến pháp | Báo cáo trong phiên (không ghi file); Gợi ý lệnh tiếp theo | low |
+| 11 | `taskstoissues` | /speckit-taskstoissues [bộ lọc] (deprecated) *(tùy chọn)* | ai | tasks.md; URL remote git | GitHub issues | low |
+| 12 | `implement` | /speckit-implement [hướng dẫn/bộ lọc task] | mixed | tasks.md; plan.md; data-model.md; contracts/; research.md; quickstart.md; Hiến pháp; checklists/* | Mã nguồn/test/cấu hình theo task; tasks.md có các task `[X]`; Các file ignore | low |
+| 13 | `converge` | /speckit-converge *(tùy chọn)* | ai | spec.md; plan.md; tasks.md; Hiến pháp; Code hiện tại | tasks.md có thêm phase Convergence, hoặc báo cáo "Converged" | low |
+| 14 | `pr-verify` | Mở PR vào `prod` và job `verify` (production-ci) | mixed | Nhánh PR vào `prod`; Secret/biến CI | Kết quả job `production-ci` (đạt/không đạt) | medium |
+| 15 | `deploy` | Push/merge vào `prod` → job `deploy` (Deploy to production) | script | Commit trên `prod`; Secrets/vars của repo | Bản triển khai production | low |
+
+## Duyệt, vòng lặp, quyết định
+
+- **Duyệt sau `constitution`**: Chủ dự án phê duyệt sửa đổi hiến pháp. Nếu chủ dự án yêu cầu sửa thì nhận ghi chú, quay về `constitution` và gửi bản mới để duyệt lại. Nếu chủ dự án bác bỏ hoặc không yêu cầu sửa tiếp thì kết thúc lượt cập nhật và tiếp tục dùng hiến pháp đã phê duyệt.
+- **Vòng lặp `specify` → `specify`** (tối đa 3 vòng): tiếp tục khi Checklist `requirements.md` còn mục chưa đạt sau khi tự kiểm; thoát khi Mọi mục của `requirements.md` đạt, hoặc đã đủ 3 vòng (tồn đọng được ghi vào notes của checklist và cảnh báo người dùng)
+- **Vòng lặp `clarify` → `clarify`** (tối đa 5 vòng): tiếp tục khi Còn điểm mơ hồ quan trọng và chưa đủ 5 câu; thoát khi Hết điểm mơ hồ quan trọng, người dùng báo xong, hoặc đủ 5 câu
+- **Duyệt sau `review-spec`**: Duyệt spec trước khi lập kế hoạch: approve để sang `plan`, reject/yêu cầu sửa thì quay lại bước sinh spec.; không đạt → quay lại `specify`
+- **Duyệt sau `review-plan`**: Duyệt plan trước khi sinh tasks: approve để sang bước tiếp theo, reject/yêu cầu sửa thì quay lại `plan`.; không đạt → quay lại `plan`
+- **Vòng lặp `checklist` → `checklist`** (tối đa 3 vòng): tiếp tục khi Có thêm lĩnh vực cần rà riêng (domain mới hoặc nối thêm vào file cũ); thoát khi Không còn lĩnh vực cần rà, hoặc đủ 3 lượt (cần thêm lượt thì chuyển cho reviewer quyết định)
+- **Quyết định sau `tasks`** — Feature có đổi thao tác/màn hình/quyền/hành vi được mô tả trong `docs/huong-dan-su-dung/` hoặc thêm/sửa nội dung học không?: Có: thêm task cập nhật `docs/huong-dan-su-dung/` và/hoặc task quy trình `content/` (G0 duyệt phạm vi/nguồn khi cần; G1: bản nháp qua lint, người có chuyên môn duyệt, đưa nội dung đạt và manifest phát hành vào cùng commit) → tiếp tục; Không: không thêm task tài liệu/nội dung → tiếp tục
+- **Duyệt sau `analyze`**: Người dùng đọc báo cáo và quyết định có áp remediation hay không; không còn CRITICAL chưa xử lý trước khi implement.
+- **Quyết định sau `analyze`** — Báo cáo có finding CRITICAL không, và lỗi thuộc loại nào?: Không có CRITICAL chưa xử lý → `implement`; CRITICAL do phạm vi/yêu cầu: quay về `specify` ở chế độ sửa spec hiện có → `specify`; CRITICAL do thiết kế, hợp đồng hoặc áp dụng hiến pháp: quay về `plan` → `plan`; CRITICAL do thiếu task, phụ thuộc hoặc độ phủ (spec và plan đã đúng): quay về `tasks` → `tasks`; Việc sửa đòi hỏi đổi một nguyên tắc hiến pháp: chuyển đề xuất cho chủ dự án qua luồng `constitution` riêng → `constitution`
+- **Quyết định sau `implement`** — Còn checklist có item chưa tick `[x]` không?: Không còn item chưa tick: tiếp tục triển khai → tiếp tục; Còn item chưa tick và người dùng trả lời yes/proceed/continue: tiếp tục triển khai → tiếp tục; Còn item chưa tick và người dùng trả lời no/wait/stop: dừng quy trình → tiếp tục
+- **Vòng lặp `implement` → `converge`** (tối đa 3 vòng): tiếp tục khi converge nối task mới vào `tasks.md` (kết quả `tasks_appended`); thoát khi converge báo "Converged", hoặc đã đủ 3 lần chạy converge (khi đó chờ chủ dự án quyết định)
+- **Quyết định sau `converge`** — Kết quả converge là gì?: Converged: code thỏa spec/plan/tasks/hiến pháp, `tasks.md` không đổi; chuyển sang PR → `pr-verify`; tasks_appended và chưa đủ 3 lần converge: chạy lại `implement` → `implement`; Lần converge thứ ba vẫn còn việc: giữ task đã thêm, báo mục còn mở và chờ chủ dự án quyết định tiếp tục hoặc xử lý thủ công trước khi sang PR → tiếp tục
+- **Duyệt sau `pr-verify`**: Reviewer theo cấu hình GitHub duyệt PR; chủ dự án/maintainer được giao quyền quyết định merge sau khi `production-ci` xanh và đủ điều kiện merge. Merge là bước do người có quyền thực hiện.; không đạt → quay lại `implement`
+- **Quyết định sau `pr-verify`** — Job `verify` có đạt không?: Đạt: PR đủ điều kiện để người có quyền duyệt/merge → tiếp tục; Lỗi do code, test hoặc cấu hình trong repo: quay về `implement` sửa trên nhánh PR hiện có → `implement`; Lỗi runner hoặc dịch vụ tạm thời: người có quyền rerun job trên cùng commit → tiếp tục
+- **Quyết định sau `deploy`** — Commit còn là head hiện tại của `prod` không?: Còn là head: chạy các bước SSH triển khai → tiếp tục; `prod` đã chuyển sang commit mới hơn: bỏ qua các bước SSH → tiếp tục
+
+## Tiêu chí hoàn thành
+
+| Sau bước | Điều kiện đạt | Kiểm tra bởi |
+|---|---|---|
+| `constitution` | Không còn token `[ALL_CAPS]` chưa giải thích; dòng phiên bản khớp báo cáo; ngày theo ISO; nguyên tắc dùng ngôn ngữ kiểm chứng được (MUST/SHOULD) | ai |
+| `constitution` | Chủ dự án phê duyệt sửa đổi hiến pháp | human |
+| `specify` | Mọi mục của `checklists/requirements.md` đạt (không còn `NEEDS CLARIFICATION`, yêu cầu kiểm thử được, SC đo được và không gắn công nghệ, scope rõ); hoặc tồn đọng được ghi rõ sau 3 vòng | ai |
+| `clarify` | Không quá 5 câu; mỗi câu đúng 1 bullet trong Clarifications; không còn mâu thuẫn/placeholder; checklist được chấm lại | ai |
+| `plan` | Constitution Check đạt trước Phase 0 và sau Phase 1; mọi `NEEDS CLARIFICATION` trong `research.md` đã giải quyết | ai |
+| `checklist` | Các item mới ở dạng câu hỏi về chất lượng yêu cầu, ≥80% có tham chiếu truy vết; tick `[x]` chỉ khi reviewer xác nhận (theo a3: AI duyệt) | ai |
+| `tasks` | Mọi task đúng định dạng `- [ ] T### [P?] [US?] mô tả + đường dẫn`; mỗi story độc lập kiểm thử được | ai |
+| `analyze` | Báo cáo không có CRITICAL chưa xử lý trước khi implement | human |
+| `implement` | Mọi task trong `tasks.md` là `[X]`; tính năng khớp spec; test pass và đạt độ phủ yêu cầu; theo đúng plan | ai |
+| `converge` | Kết quả "Converged": code thỏa spec/plan/tasks/hiến pháp, `tasks.md` không đổi | ai |
+| `pr-verify` | Job `production-ci` đạt: kiểm tra script bash, backend typecheck và unit test, build image, homepage có `href="/manifest.webmanifest"`, manifest `display == "standalone"` và icon 192/512, `/api/v1/trial/content` có hai kind grammar+vocabulary và mỗi unit có items và exercises | command |
+| `deploy` | Bước SSH triển khai thành công commit đã verify sau khi xác nhận commit là head hiện tại của `prod`; job bỏ qua các bước SSH khi commit đã cũ nên cần kiểm tra kết quả bước triển khai để xác nhận đã phát hành | command |
+
+## Chỗ mơ hồ
+
+- `constitution` (low): Theo câu trả lời a10, khi từ chối mà workflow chỉ hỗ trợ một đích `on_reject_goto` thì đích mặc định là dừng (null). Người dùng có thể chủ động mở lại với phản hồi; trường hợp 'yêu cầu sửa' quay về `constitution`.
+- `prepare-branch` (low): Nội dung bước này đến từ câu trả lời a1 (đề xuất), không có trong bảng các bước của tài liệu. Tài liệu không nêu lệnh Git cụ thể.
+- `review-spec` (medium): Bước này đến từ câu trả lời a15 (đề xuất dùng cổng của workflow `speckit`); tài liệu chưa nêu ai là người duyệt.; Workflow bundled `speckit` định nghĩa `reject → abort`, còn câu trả lời a15 ưu tiên quay lại bước sinh artifact; chưa có nhật ký feature nào chạy qua engine này.
+- `review-plan` (medium): Bước này đến từ câu trả lời a15; tài liệu chưa nêu ai là người duyệt.; Vị trí so với `checklist` (sau plan, trước hoặc sau tasks) không được câu trả lời ấn định; chỉ nêu 'trước tasks'.; Workflow bundled `speckit` định nghĩa `reject → abort`, còn a15 yêu cầu quay lại bước sinh artifact.
+- `checklist` (low): Giới hạn 3 lượt là đề xuất cho Autoflow (a4), không phải quy định của skill.; Người quyết định thêm lượt khi vượt giới hạn là 'reviewer' nhưng reviewer checklist được trả lời là AI (a3); chưa rõ ai là người quyết định.; Tần suất gọi `/speckit-checklist` thực tế trong các feature cũ chưa xác định được.
+- `tasks` (low): Điều kiện kích hoạt cập nhật docs/content đến từ câu trả lời a7 (đề xuất); tài liệu ghi chưa có quy định chung bắt buộc cập nhật `docs/huong-dan-su-dung/` sau mọi feature.
+- `analyze` (low): Khi có nhiều finding, theo câu trả lời a8 chọn bước sớm nhất cần sửa, cập nhật artifact bị ảnh hưởng rồi chạy lại `analyze` (đề xuất).
+- `taskstoissues` (low): Chưa xác minh được lịch sử sử dụng trên GitHub; extension `github` chưa được đăng ký trong checkout.; Bước này tác động ra bên ngoài (tạo issue), cần xác nhận rõ trước khi tự động hóa.
+- `implement` (low): Lệnh kiểm thử và mốc chạy đến từ câu trả lời a6 (đề xuất); chuẩn bị Chromium, PostgreSQL, Mailpit theo quickstart của từng feature.; Reviewer tick checklist được trả lời là AI (a3), nên người trả lời gate 'proceed anyway?' cần được xác định rõ khi tự động hóa (xem q3).
+- `converge` (low): Tài liệu gốc không có số vòng tối đa; con số 3 là giới hạn đề xuất cho Autoflow theo a5.
+- `pr-verify` (medium): Người mở/duyệt từng PR, số lượt duyệt, danh sách reviewer và required status checks chưa xác minh được (không truy cập được GitHub Rulesets/Branches).; Chưa có bằng chứng `master` là bước tích hợp bắt buộc; luồng mặc định đi thẳng vào `prod` (PR #1–#10 từ `feat/*`, `fix/*`, `ci/*`).
+- `deploy` (low): Autoflow không thực hiện deploy (a13, a14); cách xử lý khi bước SSH thất bại hoặc bị bỏ qua (xác nhận phát hành, thử lại, rollback) và việc `Prod_env` có required reviewers hay không nằm ngoài phạm vi Autoflow và chưa được mô tả.
+
+## Câu hỏi cần người trả lời
+
+- **q1** (bước `review-spec`): Ai là người duyệt cổng `review-spec` (approve/reject), và khi reject thì theo workflow bundled `speckit` (`reject → abort`) hay quay lại `specify`/`clarify` như câu trả lời a15? — _Cần để xác định actor của cổng duyệt và đích `on_reject_goto` (dừng hay quay lại bước sinh spec) khi thiết kế workflow tự động._
+- **q2** (bước `review-plan`): Ai là người duyệt cổng `review-plan`, cổng này đặt trước hay sau các lượt `checklist` (cùng trước `tasks`), và khi reject thì dừng (`reject → abort` của workflow `speckit`) hay quay lại `plan`? — _Quyết định thứ tự `review-plan`/`checklist`/`tasks`, người chịu trách nhiệm cổng duyệt và đích khi bị từ chối trong workflow tự động._
+- **q3** (bước `checklist`): Khi cần thêm lượt `checklist` vượt giới hạn 3, hoặc khi `implement` gặp checklist chưa tick và phải hỏi 'proceed anyway?', ai là người quyết định (chủ dự án, reviewer hay AI), vì reviewer tick checklist đã được trả lời là AI? — _Xác định cổng người/AI cho quyết định vượt giới hạn và gate checklist chưa đạt ở `implement`._
+- **q4** (bước `pr-verify`): Các thiết lập thực tế trên GitHub (Rulesets/Branches) cho PR vào `prod` là gì: số lượt duyệt, danh sách reviewer, required status checks; và ai cụ thể mở/duyệt/merge PR? — _Autoflow cần biết điều kiện merge thực tế để đặt cổng chờ người có quyền và không tự merge sai điều kiện._
+
+_Trả lời trong `questions.md` rồi chạy lại `autoflow discover`._
+
+## Giả định của AI
+
+- (suy luận) Bước `prepare-branch` được đặt trước `specify` vì câu trả lời a1 yêu cầu tạo/dùng nhánh làm việc trước khi chạy `specify`; tài liệu gốc không có bước này.
+- (suy luận) Cổng `review-spec` nằm sau `clarify` (nếu có) và `review-plan` nằm sau `plan`, theo câu trả lời a15; các cổng này không có trong bảng bước của tài liệu gốc.
+- (suy luận) Bước `checklist` được xếp sau `review-plan` và trước `tasks`, vì tài liệu cho phép chạy trước hoặc sau `tasks` còn a4 yêu cầu chạy sau khi `plan.md` có nội dung và trước `implement`.
+- (suy luận) Bước `pr-verify` gộp việc mở PR (tài liệu gốc ghi là suy luận) với job `verify`, dựa trên câu trả lời a11 và a12.
+- (suy luận) `checked_by` của cổng checklist sau `checklist` là `ai` vì câu trả lời a3 nêu AI duyệt checklist tùy chỉnh.
+
+## Ghi chú để tự động hóa
+
+- Chỉ đọc: `analyze`; kiểm tra checklist ở đầu `implement`; phần "Findings" của `converge`; job `verify` (không thay đổi hệ thống thật ngoài môi trường CI).
+- Sửa tài liệu: `constitution` (chỉ `constitution.md`), `specify` (spec + checklist + `feature.json`), `clarify` (sửa `spec.md`, tick lại `requirements.md`), `plan` (plan và artifact thiết kế), `checklist` (tạo/nối checklist), `tasks` (tạo `tasks.md`), `converge` (chỉ append vào `tasks.md`).
+- Sửa code: chỉ `implement` (và các task Convergence chạy lại qua `implement`). `converge` không tự sửa code.
+- Cần tương tác người: `specify` (tối đa 3 câu), `clarify` (tối đa 5 câu), `checklist` (tối đa 3–5 câu), `implement` (gate checklist chưa đạt), `constitution` (xác nhận nếu thiếu thông tin, ví dụ ngày phê chuẩn), `review-spec`, `review-plan`; `pr-verify` phụ thuộc quy trình PR/merge của người.
+- Tác động ra bên ngoài: `taskstoissues` tạo issue trên GitHub (cần xác nhận rõ trước khi tự động hóa); `deploy` triển khai production qua SSH và nằm ngoài phạm vi Autoflow.
+- Khi `.specify/extensions.yml` tồn tại và có hook phù hợp, xử lý `before_*`/`after_*` theo cấu hình thực tế; checkout hiện tại không đăng ký hook (không có `before_specify` nên không tự tạo nhánh).
+- Các tệp `docs/huong-dan-su-dung/*.md` là hướng dẫn sử dụng sản phẩm theo vai trò, không mô tả quy trình phát triển và không dùng làm nguồn cho các bước trên.

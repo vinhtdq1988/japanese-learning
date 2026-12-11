@@ -32,13 +32,16 @@ export function ExerciseForm({
   lang,
   disabled,
   submit,
+  promptId,
 }: {
   exercise: Exercise;
   lang: Language;
   disabled: boolean;
   submit: (answer: Answer) => void;
+  promptId?: string;
 }) {
   const m = messages[lang];
+  const hint = exercise.type === 'fill_blank' ? exercise.payload.hint : undefined;
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -49,13 +52,13 @@ export function ExerciseForm({
   }
   return (
     <form className="exercise-form" onSubmit={send}>
-      <fieldset className="exercise-fields" disabled={disabled}>
-        <legend>{exercise.prompt}</legend>
+      <fieldset className="exercise-fields" disabled={disabled} aria-labelledby={promptId}>
+        {!promptId && <legend>{exercise.prompt}</legend>}
         {exercise.type === 'multiple_choice' &&
           exercise.payload.choices.map((choice, i) => (
             <label className="exercise-choice" key={i}>
               <input type="radio" name="choice" value={i} required />
-              {choice}
+              <span>{choice}</span>
             </label>
           ))}
         {exercise.type === 'matching' &&
@@ -76,7 +79,7 @@ export function ExerciseForm({
           ))}
         {exercise.type === 'fill_blank' && (
           <>
-            {exercise.payload.hint && <p className="exercise-hint">{exercise.payload.hint}</p>}
+            {hint && !/^\s*よみ\s*[:：]/u.test(hint) && <p className="exercise-hint">{hint}</p>}
             <label className="exercise-input">
               {m.answer}
               <input data-testid="fill-answer" name="answer" required />

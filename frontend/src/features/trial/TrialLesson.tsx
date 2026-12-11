@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { http } from '../../api/http';
 import { prepareAnswerSound } from '../../ui/answerSound';
@@ -46,10 +46,12 @@ function Question({
   ex,
   lang,
   next,
+  final,
 }: {
   ex: Exercise;
   lang: Language;
   next: (correct: boolean) => void;
+  final: boolean;
 }) {
   const [index, select] = useState(-1),
     [input, fill] = useState(''),
@@ -90,7 +92,7 @@ function Question({
           ex.payload.choices.map((s, i) => (
             <label className="exercise-choice" key={i}>
               <input type="radio" name="choice" checked={index === i} onChange={() => select(i)} />
-              {s}
+              <span>{s}</span>
             </label>
           ))}
         {ex.type === 'fill_blank' && (
@@ -124,10 +126,15 @@ function Question({
         </div>
       ) : (
         <>
-          <p className="exercise-feedback" data-correct={correct} role="status">
-            {correct ? ex.feedbackCorrect : ex.feedbackIncorrect}
-            {!correct && ' · ' + answer}
-          </p>
+          <div className="exercise-feedback" data-correct={correct} role="status">
+            <strong>{correct ? m.correct : m.incorrect}</strong>
+            <p>{correct ? ex.feedbackCorrect : ex.feedbackIncorrect}</p>
+            {!correct && (
+              <p>
+                {m.correctAnswer} · {answer}
+              </p>
+            )}
+          </div>
           <div className="exercise-actions">
             <button
               className="button-primary"
@@ -136,7 +143,7 @@ function Question({
               ref={(button) => button?.focus()}
               onClick={() => next(correct)}
             >
-              {m.next}
+              {final ? m.viewResults : m.next}
             </button>
           </div>
         </>
@@ -150,6 +157,7 @@ function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
   const [unitIndex, setUnit] = useState(0),
     [step, setStep] = useState(-1),
     [score, setScore] = useState(0);
+  const finished = useRef(false);
   const unit = units[unitIndex];
   if (!unit)
     return (
@@ -161,24 +169,37 @@ function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
       setStep(-1);
       return;
     }
+    finish(score);
+  }
+  function finish(finalScore: number) {
+    if (finished.current) return;
+    finished.current = true;
+    const total = units.reduce((sum, current) => sum + current.exercises.length, 0);
     void http('/trial/events', {
       method: 'POST',
       body: { event: 'lesson_completed' },
     }).catch(() => {});
     navigate('/trial/finished', {
-      state: {
-        score,
-        total: units.reduce((sum, u) => sum + u.exercises.length, 0),
-      },
+      state: { score: finalScore, total },
     });
   }
+  const final =
+    step === unit.exercises.length - 1 &&
+    !units.slice(unitIndex + 1).some((nextUnit) => nextUnit.exercises.length > 0);
   return (
-    <article className="lesson-screen">
-      <h2 className="lesson-title">{unit.title}</h2>
+    <article className="lesson-screen study-screen">
       <PracticeLayout
         lang={lang}
+        heading={unit.title}
         stage={unit.id + ':' + step}
         title={step === unit.exercises.length ? m.unitDone : m.exerciseTitle}
+        intro={
+          <PracticeProgress
+            label={m.answered}
+            value={Math.max(0, step)}
+            total={unit.exercises.length}
+          />
+        }
         reference={
           unit.items.length > 0 && (
             <ul className="study-list">
@@ -191,11 +212,6 @@ function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
           )
         }
       >
-        <PracticeProgress
-          label={m.answered}
-          value={Math.max(0, step)}
-          total={unit.exercises.length}
-        />
         {step === -1 ? (
           <button className="button-primary" data-testid="start" onClick={() => setStep(0)}>
             {m.start}
@@ -209,7 +225,12 @@ function LessonRun({ units, lang }: { units: Unit[]; lang: Language }) {
             key={unit.exercises[step].id}
             ex={unit.exercises[step]}
             lang={lang}
+            final={final}
             next={(correct) => {
+              if (final) {
+                finish(score + Number(correct));
+                return;
+              }
               if (correct) setScore(score + 1);
               setStep(step + 1);
             }}
@@ -266,9 +287,11 @@ export function TrialLesson({ lang }: { lang: Language }) {
   return (
     <>
       {pathname === '/trial/finished' && state?.total !== undefined && (
-        <p>
-          {state.score} / {state.total}
-        </p>
+        <section className="practice-card study-summary" aria-label={m.trialFinishedHeading}>
+          <p>
+            {state.score} / {state.total}
+          </p>
+        </section>
       )}
       <nav className="entry-actions">
         <Link className="button-primary" to="/trial/lesson">

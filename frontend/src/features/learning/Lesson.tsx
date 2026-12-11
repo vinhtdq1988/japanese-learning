@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useSession } from '../../app/SessionProvider';
+import { useCallback, useId, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useSession, useSessionCompletion } from '../../app/SessionProvider';
 import { ApiError } from '../../api/http';
 import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
@@ -20,7 +20,7 @@ import { studyError, useMutation, type Summary } from './study';
 interface Snapshot {
   id: string;
   kind: 'new_unit' | 'review' | 'extra';
-  status: string;
+  status: 'in_progress' | 'completed';
   title: string;
   items: SnapshotItem[];
   exercises: Exercise[];
@@ -90,21 +90,28 @@ export function Lesson({ item, lang }: { item: string; lang: Language }) {
         ) : undefined
       }
     >
-      {({ session, summary }) => <OpenSession session={session} saved={summary} lang={lang} />}
+      {({ session, summary }) => (
+        <OpenSession item={item} initial={session} saved={summary} lang={lang} />
+      )}
     </Load>
   );
 }
 
 function OpenSession({
-  session,
+  item,
+  initial,
   saved,
   lang,
 }: {
-  session: Snapshot;
+  item: string;
+  initial: Snapshot;
   saved?: Summary;
   lang: Language;
 }) {
   const { request, me } = useSession();
+  const { publish } = useSessionCompletion();
+  const navigate = useNavigate();
+  const [session, setSession] = useState(initial);
   const m = messages[lang];
   const endpoint = '/sessions/' + session.id;
   const mutation = useMutation(lang);
@@ -117,7 +124,8 @@ function OpenSession({
     result: AnswerResult;
   }>();
   const [correction, setCorrection] = useState<Exercise>();
-  const [summary, setSummary] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const promptId = useId();
   const exercise =
     correction ?? session.exercises.find((candidate) => !confirmed.has(candidate.id));
 
@@ -130,45 +138,99 @@ function OpenSession({
         body: event,
         signal,
       });
+      signal.throwIfAborted();
       setQueued(undefined);
       setFeedback({ event, result });
       if (!event.isRetry) setConfirmed((previous) => new Set(previous).add(event.exerciseId));
       if (!result.duplicate) void playSound?.(result.isCorrect, signal);
     });
   }
+  async function syncSnapshot(signal: AbortSignal) {
+    const snapshot = await request<Snapshot>('/sessions', {
+      method: 'POST',
+      body: { planItemId: item },
+      signal,
+    });
+    signal.throwIfAborted();
+    const answered = new Set(snapshot.answered.map(({ exerciseId }) => exerciseId));
+    if (
+      snapshot.id !== session.id ||
+      snapshot.status !== 'in_progress' ||
+      !snapshot.exercises.some(({ id }) => !answered.has(id))
+    ) {
+      mutation.setError(m.sessionSyncError);
+      return;
+    }
+    setSession(snapshot);
+    setConfirmed(answered);
+    setQueued(undefined);
+    setFeedback(undefined);
+    setCorrection(undefined);
+  }
+
+  function complete() {
+    const hash = window.location.hash;
+    const routeKey = window.history.state?.key;
+    void mutation.run(async (signal) => {
+      setSaving(true);
+      try {
+        const summary = await request<Summary>(endpoint + '/complete', { method: 'POST', signal });
+        if (
+          !signal.aborted &&
+          window.location.hash === hash &&
+          window.history.state?.key === routeKey &&
+          publish({ summary, sessionId: session.id })
+        )
+          navigate('/today', { replace: true });
+      } catch (error) {
+        signal.throwIfAborted();
+        if (
+          error instanceof ApiError &&
+          error.status === 409 &&
+          error.code === 'SESSION_INCOMPLETE'
+        ) {
+          try {
+            await syncSnapshot(signal);
+          } catch {
+            signal.throwIfAborted();
+            mutation.setError(m.sessionSyncError);
+          }
+        } else if (
+          error instanceof ApiError &&
+          ['CLASS_MANAGED', 'PRACTICE_LOCKED', 'PATH_PAUSED'].includes(error.code)
+        ) {
+          throw error;
+        } else {
+          mutation.setError(m.completeError);
+        }
+      } finally {
+        if (!signal.aborted) setSaving(false);
+      }
+    });
+  }
   const correctAnswer = feedback?.result.correctAnswer;
   const feedbackExercise = session.exercises.find((e) => e.id === feedback?.event.exerciseId);
-  const celebrations = saved ? undefined : summary?.celebrations;
+  const prompt = (feedback ? feedbackExercise : exercise)?.prompt;
+  const canComplete = session.exercises.every(({ id }) => confirmed.has(id));
   return (
     <article
-      className="lesson-screen"
+      className="lesson-screen study-screen"
       data-testid="session"
       data-id={session.id}
       data-kind={session.kind}
     >
-      <h2 className="lesson-title">{session.title}</h2>
-      {summary ? (
-        <>
-          <section className="practice-card" data-testid="session-summary">
-            <SummaryView summary={summary} lang={lang} />
-            <Link className="button-primary" to="/today">
-              {m.backToToday}
-            </Link>
-          </section>
-          {celebrations && me?.profile.visualEffectsEnabled !== false && (
-            <section className="study-celebration" data-testid="celebration" role="status">
-              <h2>{m.celebration}</h2>
-              {celebrations.achievements.map((achievement) => (
-                <p key={achievement.code}>
-                  {achievement.name} · {achievement.description}
-                </p>
-              ))}
-            </section>
-          )}
-        </>
+      {saved ? (
+        <section className="practice-card" data-testid="session-summary">
+          <h2 className="lesson-title">{session.title}</h2>
+          <SummaryView summary={saved} lang={lang} />
+          <Link className="button-primary" to="/today">
+            {m.backToToday}
+          </Link>
+        </section>
       ) : (
         <PracticeLayout
           lang={lang}
+          heading={session.title}
           stage={feedback ? 'feedback' : (exercise?.id ?? 'complete')}
           title={
             exercise || feedback
@@ -178,16 +240,25 @@ function OpenSession({
                 : m.exerciseTitle
           }
           reference={<SnapshotContent items={session.items} lang={lang} />}
+          intro={
+            <>
+              <PracticeProgress
+                label={m.answered}
+                value={confirmed.size}
+                total={session.exercises.length}
+              >
+                <span data-testid="answered-count">
+                  {confirmed.size} / {session.exercises.length}
+                </span>
+              </PracticeProgress>
+              {prompt && (
+                <p id={promptId} className="exercise-prompt">
+                  {prompt}
+                </p>
+              )}
+            </>
+          }
         >
-          <PracticeProgress
-            label={m.answered}
-            value={confirmed.size}
-            total={session.exercises.length}
-          >
-            <span data-testid="answered-count">
-              {confirmed.size} / {session.exercises.length}
-            </span>
-          </PracticeProgress>
           {feedback ? (
             <>
               <div
@@ -223,7 +294,9 @@ function OpenSession({
                   <button
                     className="button-secondary"
                     data-testid="correct-answer"
+                    disabled={mutation.busy}
                     onClick={() => {
+                      mutation.setError('');
                       setCorrection(feedbackExercise);
                       setFeedback(undefined);
                     }}
@@ -233,13 +306,18 @@ function OpenSession({
                 )}
                 <button
                   className="button-primary"
-                  data-testid="next-exercise"
-                  onClick={() => {
-                    setFeedback(undefined);
-                    setCorrection(undefined);
-                  }}
+                  data-testid={canComplete ? 'complete-session' : 'next-exercise'}
+                  disabled={mutation.busy}
+                  onClick={
+                    canComplete
+                      ? complete
+                      : () => {
+                          setFeedback(undefined);
+                          setCorrection(undefined);
+                        }
+                  }
                 >
-                  {m.next}
+                  {canComplete ? m.finish : m.next}
                 </button>
               </div>
             </>
@@ -248,6 +326,7 @@ function OpenSession({
               <ExerciseForm
                 key={exercise.id + ':' + Boolean(correction)}
                 exercise={exercise}
+                promptId={prompt ? promptId : undefined}
                 lang={lang}
                 disabled={mutation.busy || !!queued}
                 submit={(answer) =>
@@ -274,21 +353,16 @@ function OpenSession({
               className="button-primary"
               data-testid="complete-session"
               disabled={mutation.busy}
-              onClick={() =>
-                void mutation.run(async (signal) => {
-                  setSummary(
-                    await request<Summary>(endpoint + '/complete', {
-                      method: 'POST',
-                      signal,
-                    }),
-                  );
-                })
-              }
+              onClick={complete}
             >
               {m.finish}
             </button>
           )}
-          {mutation.busy && <RequestState language={lang} state="submitting" />}
+          {saving ? (
+            <p role="status">{m.savingSession}</p>
+          ) : (
+            mutation.busy && <RequestState language={lang} state="submitting" />
+          )}
           {mutation.error && <p role="alert">{mutation.error}</p>}
         </PracticeLayout>
       )}

@@ -21,14 +21,23 @@ import type { PausePeriod } from '../../engine/daily-plan.js';
 // --- Số liệu tiến độ ---
 
 /** Mọi khoảng thời gian học của người học (đầu vào của hợp khoảng → tổng thời gian, FR-026/041). */
-export async function listUserIntervals(db: DbExecutor, userId: string): Promise<StudyInterval[]> {
+export async function listUserIntervals(
+  db: DbExecutor,
+  userId: string,
+  localDate?: LocalDate,
+): Promise<StudyInterval[]> {
   return db
     .select({
       startedAt: studyIntervals.startedAt,
       durationSeconds: studyIntervals.durationSeconds,
     })
     .from(studyIntervals)
-    .where(eq(studyIntervals.userId, userId));
+    .where(
+      and(
+        eq(studyIntervals.userId, userId),
+        localDate ? eq(studyIntervals.localDate, localDate) : undefined,
+      ),
+    );
 }
 
 /** Số câu đúng / tổng số câu lượt chính trong ngữ cảnh ôn tập (không tính câu hỏi lại cuối phiên). */

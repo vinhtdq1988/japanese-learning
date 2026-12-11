@@ -22,10 +22,11 @@ test('@us2 completes a resumed lesson and due review and reads persisted results
       expect(opened.id).toBe(account.sessionId);
       expect(opened.answered).toContainEqual({ exerciseId: account.exerciseId, isCorrect: true });
     } else expect(opened.kind).toBe('review');
-    for (const exercise of opened.exercises.filter(
+    const unanswered = opened.exercises.filter(
       (e: { id: string }) =>
         !opened.answered.some((a: { exerciseId: string }) => a.exerciseId === e.id),
-    )) {
+    );
+    for (const [index, exercise] of unanswered.entries()) {
       if (exercise.type === 'multiple_choice') await page.getByRole('radio').first().check();
       else if (exercise.type === 'matching') {
         const fields = page.getByTestId('match-choice');
@@ -50,28 +51,56 @@ test('@us2 completes a resumed lesson and due review and reads persisted results
           nextReviewDate: recorded.nextReviewDate,
         });
       }
-      await page.getByTestId('next-exercise').click();
+      if (index < unanswered.length - 1) await page.getByTestId('next-exercise').click();
     }
-    const completion = page.waitForResponse((r) => r.url().endsWith('/complete') && r.ok());
+    const endpoint = '/sessions/' + opened.id + '/complete';
+    const progressBeforeSave = await api('/progress');
+    let firstResult: Record<string, unknown> | undefined;
+    let completionCalls = 0;
+    await page.route('**/api/v1' + endpoint, async (route) => {
+      if (++completionCalls === 1) {
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        firstResult = await response.json();
+        await route.abort();
+      } else await route.continue();
+    });
+    await page.getByTestId('complete-session').click();
+    await expect(page.getByRole('alert')).toContainText(/Could not save|Không thể lưu/);
+    const progressAfterWrite = await api('/progress');
+    if (item === account.item)
+      expect(progressAfterWrite.lessonsCompleted).toBe(progressBeforeSave.lessonsCompleted + 1);
+    const completion = page.waitForResponse((r) => r.url().endsWith(endpoint) && r.ok());
     await page.getByTestId('complete-session').click();
     const result = await (await completion).json();
-    expect(await api('/sessions/' + opened.id + '/complete', 'POST')).toMatchObject({
+    expect(completionCalls).toBe(2);
+    expect(firstResult).toMatchObject({
       correct: result.correct,
       total: result.total,
       minutesSpent: result.minutesSpent,
       dayCompleted: result.dayCompleted,
     });
-    for (let i = 0; i < 2; i++) {
-      await expect(page.getByTestId('session-summary')).toContainText(
-        result.correct + ' / ' + result.total,
-      );
-      if (!i) await page.reload();
-    }
-    await page.goto('/#/today');
+    expect(await api('/progress')).toEqual(progressAfterWrite);
+    expect(result.celebrations).toBeUndefined();
+    await expect(page.getByTestId('recent-result')).toContainText(
+      result.correct + ' / ' + result.total,
+    );
+    await expect(page.getByTestId('celebration')).toHaveCount(0);
+    await page.unroute('**/api/v1' + endpoint);
+    await expect(page).toHaveURL(/#\/today$/);
     await expect(page.locator('[data-testid=plan-item][data-id="' + item + '"]')).toHaveAttribute(
       'data-status',
       'completed',
     );
+    await page.locator('[data-testid=plan-item][data-id="' + item + '"] a').click();
+    await expect(page.getByTestId('session-summary')).toContainText(
+      result.correct + ' / ' + result.total,
+    );
+    await page.reload();
+    await expect(page.getByTestId('session-summary')).toContainText(
+      result.correct + ' / ' + result.total,
+    );
+    await page.goto('/#/today');
   }
   await page.goto('/#/path');
   await page.locator('[name=status]').selectOption('completed');
