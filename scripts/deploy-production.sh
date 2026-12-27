@@ -110,6 +110,9 @@ if [[ -n "$http_origin" ]]; then
   compose+=(-f docker-compose.production.http.yml)
 fi
 
+# Mạng dùng chung với stock-analysis, có thể đã được dự án đó tạo.
+deploy_docker network inspect edge >/dev/null 2>&1 || deploy_docker network create edge >/dev/null
+
 deploy_docker "${compose[@]}" build api web
 if ! deploy_docker "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db; then
   deploy_docker "${compose[@]}" ps db || true

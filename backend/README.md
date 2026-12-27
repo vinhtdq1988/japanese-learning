@@ -124,8 +124,12 @@ Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`.
 | --- | --- |
 | `learn-japanese.aidd-solution.com` | Client web React |
 | `learn-japanese-api.aidd-solution.com` | API |
+| `stock.aidd-solution.com` | Dashboard của dự án stock-analysis |
+| `stock-api.aidd-solution.com` | API của dự án stock-analysis: chỉ `/api/...` và `/healthz` |
 
-Cả hai đi qua proxy Cloudflare tới cùng máy chủ. Nginx chọn dịch vụ theo tên miền ([`../frontend/nginx-https.conf`](../frontend/nginx-https.conf)). Tên miền được khai báo trong file này và `docker-compose.production.yml` (`CORS_ALLOWED_ORIGINS`, `VITE_API_ORIGIN`), nên khi đổi tên miền phải sửa cả hai file và bước kiểm tra HTTPS trong workflow.
+Tất cả đi qua proxy Cloudflare tới cùng máy chủ. Nginx chọn dịch vụ theo tên miền ([`../frontend/nginx-https.conf`](../frontend/nginx-https.conf)). Tên miền được khai báo trong file này và `docker-compose.production.yml` (`CORS_ALLOWED_ORIGINS`, `VITE_API_ORIGIN`), nên khi đổi tên miền phải sửa cả hai file và bước kiểm tra HTTPS trong workflow.
+
+stock-analysis là dự án khác, có cách triển khai riêng và dùng nhờ nginx cùng chứng chỉ ở đây. Nginx gọi nó bằng tên `stock-web` trong mạng Docker `edge`; dự án nào deploy trước thì tạo mạng đó. Khi stock-analysis dừng, chỉ hai tên miền của nó báo 502.
 
 1. Trong Cloudflare, mở **SSL/TLS → Origin Server → Create Certificate** và tạo chứng chỉ PEM cho `*.aidd-solution.com`.
 2. Trong `Prod_env`, đặt `PRODUCTION_TLS_FULLCHAIN` là nội dung chứng chỉ và `PRODUCTION_TLS_PRIVATE_KEY` là khóa riêng.
