@@ -35,7 +35,7 @@ Các script ở [`../scripts/`](../scripts) làm trọn các bước trên cho t
   `-Seed` nạp nội dung lần đầu (không tạo admin dev; dùng `pnpm admin:create`).
 - Truy cập từ thiết bị khác / đổi IP hoặc tên miền: thêm `-ServerHost <IP|tên miền>` (bí danh `-Ip`, `-Domain`; `-Scheme http|https`),
   vd. `.\scripts\start-all.ps1 -ServerHost 192.168.1.11`. Không phải sửa file `.env`: script tự đặt `API_BASE_URL`,
-  `APP_BASE_URL` và `CORS_ALLOWED_ORIGINS` (chỉ dev; production cùng origin qua nginx nên để trống) rồi chạy client bằng
+  `APP_BASE_URL` và `CORS_ALLOWED_ORIGINS` (production HTTPS đặt sẵn trong `docker-compose.production.yml`) rồi chạy client bằng
   `web-server` nghe `0.0.0.0` (`chrome`/`edge` của `flutter run` chỉ chạy được qua `localhost`). Cần mở tường lửa cổng
   `PORT` và `WEB_PORT`. Đổi địa chỉ thì chạy lại `stop-all.ps1` rồi `start-all.ps1` với giá trị mới.
 
@@ -117,6 +117,22 @@ Trong GitHub **Settings → Environments → Prod_env**, giới hạn nhánh tri
 Workflow kiểm tra Docker Engine, Compose từ v2.24.4 và Buildx trước khi build. Trên Ubuntu có systemd, workflow cài Docker Engine và plugin từ kho APT của Docker khi chưa có Engine. Nếu máy chủ đang dùng gói `docker.io` của Ubuntu, workflow dùng các plugin từ kho Ubuntu. Bước cài dừng nếu APT yêu cầu gỡ gói đang có. Máy chủ Linux khác cần có sẵn Docker. [Hướng dẫn cài Docker Engine trên Ubuntu](https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository)
 
 Workflow dùng thư mục `~/japanese-learning` của `SSH_USERNAME`.
+
+#### HTTPS với hai tên miền
+
+| Tên miền | Phục vụ |
+| --- | --- |
+| `learn-japanese.aidd-solution.com` | Client web React |
+| `learn-japanese-api.aidd-solution.com` | API |
+
+Cả hai đi qua proxy Cloudflare tới cùng máy chủ. Nginx chọn dịch vụ theo tên miền ([`../frontend/nginx-https.conf`](../frontend/nginx-https.conf)). Tên miền được khai báo trong file này và `docker-compose.production.yml` (`CORS_ALLOWED_ORIGINS`, `VITE_API_ORIGIN`), nên khi đổi tên miền phải sửa cả hai file và bước kiểm tra HTTPS trong workflow.
+
+1. Trong Cloudflare, mở **SSL/TLS → Origin Server → Create Certificate** và tạo chứng chỉ PEM cho `*.aidd-solution.com`.
+2. Trong `Prod_env`, đặt `PRODUCTION_TLS_FULLCHAIN` là nội dung chứng chỉ và `PRODUCTION_TLS_PRIVATE_KEY` là khóa riêng.
+3. Đặt `APP_BASE_URL` thành `https://learn-japanese.aidd-solution.com`, không có dấu `/` ở cuối. Nếu dùng `PRODUCTION_ENV_FILE`, sửa giá trị này trong đó.
+4. Xóa variable `PRODUCTION_HTTP_ORIGIN`. Khi còn biến này, workflow vẫn deploy HTTP.
+5. Mở cổng 443 trên tường lửa của máy chủ, rồi merge vào `prod`.
+6. Sau khi HTTPS chạy, đặt **SSL/TLS → Overview** của Cloudflare thành **Full (strict)**. Thiết lập này áp dụng cho cả tên miền `aidd-solution.com`, nên kiểm tra các subdomain khác trước khi đổi.
 
 - Để thử nghiệm qua IP, đặt `PRODUCTION_HTTP_ORIGIN` thành `http://<địa-chỉ-ip>`. Khi biến này và cả hai secret TLS đều trống, nếu thiếu bộ PEM trên máy chủ, workflow cũng chọn HTTP khi `APP_BASE_URL` trong dotenv là origin `http://` ở cổng 80. Nginx phục vụ app và API ở cổng 80, không cần PEM. HTTP truyền mật khẩu và token không mã hóa, nên chỉ dùng dữ liệu thử nghiệm.
 - Để triển khai HTTPS, đặt `APP_BASE_URL` thành origin `https://` và để trống `PRODUCTION_HTTP_ORIGIN`. Có thể cấp qua hai secret TLS với nội dung PEM nhiều dòng. Máy chủ dùng `openssl` để kiểm tra thời hạn và cặp khóa, rồi lưu bộ PEM trong thư mục `.tls-bundles` với quyền chỉ cho tài khoản deploy để nginx có thể khởi động lại. Mỗi bộ chứng chỉ mới tạo một thư mục riêng. Có thể dọn các bộ cũ sau khi xác nhận container không còn gắn chúng. Khi cả hai secret TLS trống, đặt hai file PEM mà tài khoản SSH đọc được tại `certs/fullchain.pem` và `certs/privkey.pem` trong thư mục deploy.

@@ -4,6 +4,9 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       target: http
+      args:
+        # Chế độ HTTP gọi API cùng origin.
+        VITE_API_ORIGIN: ""
     ports: !override ["80:80"]
     volumes: !reset []
     healthcheck:

@@ -9,7 +9,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET phải dài ít nhất 32 ký tự'),
   APP_BASE_URL: z.url(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  /** Origin client web được gọi API khác origin (chỉ dev), phân tách bằng dấu phẩy; rỗng = tắt CORS. */
+  /** Origin client web được gọi API khác origin, phân tách bằng dấu phẩy; rỗng = tắt CORS. */
   CORS_ALLOWED_ORIGINS: z
     .string()
     .default('')

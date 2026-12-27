@@ -15,6 +15,10 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+// Rỗng = API cùng origin (dev, chế độ HTTP); bản HTTPS đặt origin của tên miền API lúc build.
+// `?.`: test Playwright import file này trong Node, nơi không có import.meta.env.
+const apiBase = (import.meta.env?.VITE_API_ORIGIN ?? '') + '/api/v1';
+
 export async function http<T>(
   path: string,
   options: RequestOptions = {},
@@ -25,7 +29,7 @@ export async function http<T>(
   const headers = new Headers({ Accept: 'application/json' });
   if (token) headers.set('Authorization', 'Bearer ' + token);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
-  const response = await fetch('/api/v1' + path, {
+  const response = await fetch(apiBase + path, {
     method: options.method,
     headers,
     signal: options.signal,
