@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 
 // CORS cho chế độ dev khi client web và API khác origin (vd. `flutter run -d web-server` ở cổng 8080,
-// API ở cổng 3000). Bản triển khai thật dùng nginx proxy cùng origin nên KHÔNG cần và để trống danh sách.
+// API ở cổng 3000) và cho production HTTPS, nơi client web và API ở hai tên miền (docker-compose.production.yml).
+// Triển khai cùng origin qua nginx thì để trống danh sách.
 // API dùng bearer token (không cookie) nên không bật `Access-Control-Allow-Credentials`.
 
 export interface CorsOptions {

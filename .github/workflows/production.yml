@@ -81,6 +81,47 @@ jobs:
               (.units | all((.items | length > 0) and (.exercises | length > 0)))
             '
 
+      - name: Verify HTTPS deployment on both domains
+        env:
+          JWT_SECRET: ci-placeholder-for-compose-parsing-only
+          POSTGRES_PASSWORD: ci-placeholder
+          DATABASE_URL: postgres://japanese:ci-placeholder@db:5432/japanese_learning
+          APP_BASE_URL: https://learn-japanese.aidd-solution.com
+          API_ORIGIN: https://learn-japanese-api.aidd-solution.com
+          RESEND_API_KEY: ci-placeholder
+          RESEND_FROM: ci@example.com
+        run: |
+          tls_dir=$(mktemp -d)
+          openssl req -x509 -nodes -newkey rsa:2048 -days 2 -subj /CN=ci \
+            -addext 'subjectAltName=DNS:learn-japanese.aidd-solution.com,DNS:learn-japanese-api.aidd-solution.com' \
+            -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem"
+
+          production_env=$(bash scripts/create-production-env.sh)
+          {
+            printf '%s\n\n' "$RESEND_API_KEY"
+            for contents in '' "$production_env" "$(cat "$tls_dir/cert.pem")" "$(cat "$tls_dir/key.pem")"; do
+              printf '%s' "$contents" | base64 -w 0
+              printf '\n'
+            done
+            git archive --format=tar.gz "$GITHUB_SHA"
+          } | bash scripts/deploy-production.sh "$GITHUB_SHA"
+
+          request() {
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 --cacert "$tls_dir/cert.pem" \
+              --resolve learn-japanese.aidd-solution.com:443:127.0.0.1 \
+              --resolve learn-japanese-api.aidd-solution.com:443:127.0.0.1 "$@"
+          }
+          homepage=$(request --include "$APP_BASE_URL/")
+          grep -Fq 'href="/manifest.webmanifest"' <<< "$homepage"
+          grep -Fq "connect-src 'self' $API_ORIGIN;" <<< "$homepage"
+          script=$(grep -oE '/assets/index-[^"]+\.js' <<< "$homepage" | head -n 1)
+          bundle=$(request "$APP_BASE_URL$script")
+          grep -Fq "$API_ORIGIN" <<< "$bundle"
+          request "$API_ORIGIN/api/v1/trial/content" | jq -e '.units | length > 0'
+          preflight=$(request --include -X OPTIONS -H "Origin: $APP_BASE_URL" \
+            -H 'Access-Control-Request-Method: POST' "$API_ORIGIN/api/v1/auth/login")
+          grep -Fiq "access-control-allow-origin: $APP_BASE_URL" <<< "$preflight"
+
   deploy:
     name: Deploy to production
     needs: verify
