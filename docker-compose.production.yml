@@ -33,3 +33,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+    networks:
+      default:
+      # Mạng dùng chung với stock-analysis; chỉ nginx vào mạng này, không có `api` và `db`.
+      edge:
+
+networks:
+  # scripts/deploy-production.sh tạo mạng này nếu chưa có.
+  edge:
+    external: true
