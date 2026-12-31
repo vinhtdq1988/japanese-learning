@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSession } from './SessionProvider';
+import { registrationEnabled } from './registration';
 import { messages } from '../ui/messages';
 import { RequestState } from '../ui/RequestState';
 import { TrialLesson } from '../features/trial/TrialLesson';
@@ -219,7 +220,7 @@ export function AppRoutes() {
       <h1>{m[titles[path]]}</h1>
       <nav className="entry-actions">
         {links
-          .filter((link) => link !== path)
+          .filter((link) => link !== path && (link !== '/register' || registrationEnabled))
           .map((link) => (
             <Link
               key={link}

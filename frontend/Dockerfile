@@ -7,6 +7,9 @@ COPY frontend/ ./
 # Origin của API khi khác tên miền với client web; rỗng = cùng origin.
 ARG VITE_API_ORIGIN=
 ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
+# false = ẩn lối vào đăng ký; API chặn riêng bằng REGISTRATION_ENABLED.
+ARG VITE_REGISTRATION_ENABLED=true
+ENV VITE_REGISTRATION_ENABLED=$VITE_REGISTRATION_ENABLED
 RUN pnpm build
 
 FROM nginx:1.27-alpine AS http

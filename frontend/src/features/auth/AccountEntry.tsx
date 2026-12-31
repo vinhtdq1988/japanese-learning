@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { registrationEnabled } from '../../app/registration';
 import { useSession } from '../../app/SessionProvider';
 import type { Tokens } from '../../app/session';
 import { ApiError, http } from '../../api/http';
@@ -63,6 +64,15 @@ export function AccountEntry({ lang }: { lang: Language }) {
       setBusy(false);
     }
   }
+  if (register && !registrationEnabled)
+    return (
+      <>
+        <p role="status">{m.registrationClosed}</p>
+        <nav>
+          <Link to={'/login' + location.search}>{m.actionSignIn}</Link>
+        </nav>
+      </>
+    );
   return (
     <>
       {location.state?.reset === 'done' && <p role="status">{m.resetDone}</p>}
@@ -100,9 +110,11 @@ export function AccountEntry({ lang }: { lang: Language }) {
       {busy && <p role="status">{m.submitting}</p>}
       {error && <p role="alert">{error}</p>}
       <nav>
-        <Link to={(register ? '/login' : '/register') + location.search} state={location.state}>
-          {register ? m.actionSignIn : m.actionRegister}
-        </Link>
+        {registrationEnabled && (
+          <Link to={(register ? '/login' : '/register') + location.search} state={location.state}>
+            {register ? m.actionSignIn : m.actionRegister}
+          </Link>
+        )}
         {!register && <Link to="/forgot-password">{m.authForgotPasswordTitle}</Link>}
       </nav>
     </>
