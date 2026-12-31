@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { registrationEnabled } from '../../app/registration';
 import { http } from '../../api/http';
 import { Load } from '../../ui/Load';
 import { RequestState } from '../../ui/RequestState';
@@ -108,6 +109,8 @@ function Questions({
           <button type="button" data-testid="apply-placement" onClick={() => useResult(result)}>
             {m.usePlacement}
           </button>
+        ) : !registrationEnabled ? (
+          <Link to="/trial">{m.actionBack}</Link>
         ) : (
           <Link to="/register" state={{ fromTrial: true, placement: true }}>
             {m.actionRegister}

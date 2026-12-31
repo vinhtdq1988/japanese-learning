@@ -31,6 +31,12 @@ const envSchema = z.object({
       'CORS_ALLOWED_ORIGINS chỉ gồm origin dạng scheme://host[:port], không có đường dẫn hay dấu / cuối',
     ),
 
+  /** `false` = tạm ngừng nhận tài khoản mới; đăng nhập và tài khoản hiện có không bị ảnh hưởng. */
+  REGISTRATION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+
   // Giới hạn tần suất theo IP (số yêu cầu/phút/IP, R9, FR-040)
   RATE_LIMIT_TRIAL_PER_MIN: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_TRIAL_GRADE_PER_MIN: z.coerce.number().int().positive().default(10),

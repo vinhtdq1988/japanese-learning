@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { registrationEnabled } from '../../app/registration';
 import { http } from '../../api/http';
 import { prepareAnswerSound } from '../../ui/answerSound';
 import { Load } from '../../ui/Load';
@@ -266,9 +267,11 @@ export function TrialLesson({ lang }: { lang: Language }) {
     : '';
   const accountLinks = (
     <>
-      <Link state={{ fromTrial: true }} to={'/register' + destination}>
-        {m.actionRegister}
-      </Link>
+      {registrationEnabled && (
+        <Link state={{ fromTrial: true }} to={'/register' + destination}>
+          {m.actionRegister}
+        </Link>
+      )}
       <Link state={{ fromTrial: true }} to={'/login' + destination}>
         {m.actionSignIn}
       </Link>

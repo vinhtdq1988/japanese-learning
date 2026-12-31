@@ -112,6 +112,10 @@ export async function register(
   input: RegisterInput,
   userAgent: string | null = null,
 ): Promise<AuthTokens> {
+  // Chặn trước khi tra email để phản hồi không lộ email nào đã có tài khoản.
+  if (!deps.config.REGISTRATION_ENABLED) {
+    throw new AppError(403, 'REGISTRATION_DISABLED', 'Tính năng đăng ký đang tạm đóng');
+  }
   const email = normalizeEmail(input.email);
   if (input.password.toLowerCase() === email) {
     throw new AppError(422, 'VALIDATION_FAILED', 'Dữ liệu không hợp lệ', {
